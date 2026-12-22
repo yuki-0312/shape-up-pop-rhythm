@@ -1,0 +1,1685 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>SHAPE UP! ぽっぷ☆リズム</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: #150b24;
+    color: #fff7ff;
+    font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", sans-serif;
+    font-weight: 500;
+    overflow: hidden;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  button { font-family: inherit; font-weight: 700; cursor: pointer; min-height: 2.75rem; }
+  button:focus-visible { outline: 3px solid #ffd166; outline-offset: 3px; border-radius: 999px; }
+
+  .app { height: 100dvh; display: grid; place-items: center; background:
+    radial-gradient(900px 520px at 50% -10%, #47245f 0%, transparent 62%),
+    radial-gradient(700px 420px at 50% 110%, rgba(255,111,165,.20), transparent 65%),
+    #150b24; }
+
+  .stage {
+    position: relative;
+    width: min(1120px, 100vw);
+    height: min(100dvh, 860px);
+    overflow: hidden;
+    background:
+      radial-gradient(720px 440px at 50% 37%, rgba(255,111,165,.30) 0%, transparent 66%),
+      radial-gradient(980px 540px at 50% -12%, #552b74 0%, transparent 62%),
+      linear-gradient(180deg, #221136 0%, #2e1847 48%, #3a1c50 78%, #1d0f30 100%);
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  @media (min-width: 760px) {
+    .stage { box-shadow: 0 0 80px rgba(255,111,165,.28); }
+  }
+
+  /* ---------- background ---------- */
+  .stars { position: absolute; inset: 0; pointer-events: none; }
+  .star { position: absolute; border-radius: 50%; background: #fff; opacity: .8; animation: twinkle 2.6s ease-in-out infinite alternate; }
+  @keyframes twinkle { from { opacity: .22; transform: scale(.8); } to { opacity: .95; transform: scale(1.15); } }
+  .moon {
+    position: absolute; top: 104px; right: 6%; width: 64px; height: 64px; border-radius: 50%;
+    background: radial-gradient(circle at 36% 32%, #fff6cf 0%, #ffe9a8 55%, #ffd166 100%);
+    box-shadow: 0 0 34px rgba(255,209,102,.55), 0 10px 24px rgba(0,0,0,.28);
+    pointer-events: none;
+  }
+  .moon::after { content: ""; position: absolute; width: 11px; height: 11px; border-radius: 50%;
+    background: rgba(214,164,65,.45); top: 15px; left: 36px;
+    box-shadow: -22px 18px 0 -2px rgba(214,164,65,.4), 2px 32px 0 -4px rgba(214,164,65,.4); }
+  .cloud { position: absolute; width: 116px; height: 30px; border-radius: 999px;
+    background: rgba(255,235,248,.15); filter: blur(1px); pointer-events: none; }
+  .cloud::before, .cloud::after { content: ""; position: absolute; border-radius: 50%; background: inherit; }
+  .cloud::before { width: 52px; height: 52px; left: 16px; top: -24px; }
+  .cloud::after { width: 38px; height: 38px; right: 14px; top: -16px; }
+  .floor {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 150px; pointer-events: none;
+    background: radial-gradient(62% 105% at 50% 0%, rgba(255,111,165,.38) 0%, rgba(139,92,246,.16) 48%, transparent 74%);
+  }
+
+  /* ---------- playfield canvas ---------- */
+  #field { position: absolute; inset: 0; z-index: 10; display: block; }
+
+  /* ---------- HUD ---------- */
+  .hud {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 30;
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 14px 16px 0;
+    pointer-events: none;
+  }
+  .hud .spacer { flex: 1; }
+  .score-box { background: rgba(26,13,42,.62); border: 1px solid rgba(255,255,255,.20); border-radius: 18px;
+    box-shadow: 0 10px 26px rgba(0,0,0,.30); backdrop-filter: blur(8px); padding: 6px 16px 8px; min-width: 152px; }
+  .score-label { font-family: "Baloo 2", "M PLUS Rounded 1c", sans-serif; font-weight: 700; font-size: 11px; letter-spacing: 2.5px; color: #ffb3cd; }
+  .score-value { font-family: "Baloo 2", "M PLUS Rounded 1c", sans-serif; font-weight: 800; font-size: 24px; line-height: 1.2; color: #fff; }
+  .icon-btn {
+    pointer-events: auto;
+    width: 48px; height: 48px; padding: 0; border-radius: 50%;
+    display: grid; place-items: center;
+    background: rgba(26,13,42,.62); color: #fff; font-size: 19px;
+    border: 1px solid rgba(255,255,255,.22); box-shadow: 0 10px 24px rgba(0,0,0,.30); backdrop-filter: blur(8px);
+    transition: transform .12s ease, background .12s ease;
+  }
+  .icon-btn:hover { background: rgba(74,36,99,.75); }
+  .icon-btn:active { transform: scale(.92); }
+  .progress { position: absolute; top: 0; left: 0; right: 0; height: 6px; background: rgba(255,255,255,.14); z-index: 31; }
+  .progress-fill { height: 100%; width: 0%; border-radius: 0 999px 999px 0;
+    background: linear-gradient(90deg, #ff8fb5, #ffd166, #5eead4, #b79cff); }
+
+  .gauge-wrap { position: absolute; top: 92px; left: 16px; z-index: 30; width: 152px; pointer-events: none; }
+  .gauge-label { font-family: "Baloo 2", sans-serif; font-weight: 700; font-size: 10px; color: #ffd6e7; letter-spacing: 2px; margin-bottom: 5px; text-shadow: 0 2px 8px rgba(0,0,0,.5); }
+  .gauge { height: 14px; background: rgba(26,13,42,.66); border: 1px solid rgba(255,255,255,.24); border-radius: 999px; overflow: hidden; }
+  .gauge-fill { height: 100%; width: 30%; border-radius: 999px; background: linear-gradient(90deg, #ff6fa5, #ffb3cd); transition: width .18s ease; }
+  .stage.fever .gauge-fill { background: linear-gradient(90deg, #ffd166, #ff8fb5, #5eead4); }
+
+  .shape-badge {
+    position: absolute; z-index: 30; top: 14px; left: 50%; transform: translateX(-50%);
+    background: rgba(26,13,42,.62); border: 1px solid rgba(255,255,255,.20); border-radius: 999px;
+    box-shadow: 0 10px 26px rgba(0,0,0,.30); backdrop-filter: blur(8px);
+    padding: 6px 18px 8px; text-align: center; pointer-events: none; white-space: nowrap;
+  }
+  .shape-badge .glyph { font-size: 22px; line-height: 1; color: #ffd166; vertical-align: -2px; }
+  .shape-badge .lv { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 14px; color: #fff; margin-left: 8px; letter-spacing: 1px; }
+  .shape-badge .next { display: block; font-size: 12.5px; font-weight: 700; color: #d9c6ff; margin-top: 1px; }
+
+  /* ---------- combo / judgment / banners ---------- */
+  .judge-zone { position: absolute; z-index: 25; left: 50%; top: 20.5%; transform: translateX(-50%); text-align: center; pointer-events: none; width: min(520px, 94vw); }
+  .judgment { font-family: "Baloo 2", "M PLUS Rounded 1c", sans-serif; font-weight: 800; font-size: clamp(26px, 5.6vw, 38px); letter-spacing: 1px; min-height: 1.25em;
+    text-shadow: 0 3px 0 rgba(29,15,48,.55), 0 10px 26px rgba(0,0,0,.45); }
+  .judgment.perfect { color: #ffd166; } .judgment.great { color: #5eead4; }
+  .judgment.good { color: #cdb2ff; } .judgment.miss { color: #a99cc9; }
+  .judgment.hold { color: #ff8fb5; font-size: clamp(19px, 4.2vw, 26px); }
+  .combo { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: clamp(19px, 4.2vw, 26px); color: #fff;
+    text-shadow: 0 3px 0 rgba(29,15,48,.5), 0 8px 20px rgba(0,0,0,.4); min-height: 1.35em; margin-top: 2px; }
+  .combo small { font-size: .55em; color: #ffd6e7; letter-spacing: 3px; }
+  .fever-banner {
+    position: absolute; z-index: 26; left: 50%; top: 15%; transform: translateX(-50%) rotate(-2deg);
+    font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: clamp(16px, 4.2vw, 25px); letter-spacing: 1px; color: #57173a;
+    background: linear-gradient(90deg, #ffd166, #ff9ec2); border-radius: 999px;
+    box-shadow: 0 14px 34px rgba(255,111,165,.45);
+    padding: 7px 22px; display: none; pointer-events: none; white-space: nowrap;
+  }
+  .stage.fever .fever-banner { display: block; animation: feverWiggle .86s ease-in-out infinite alternate; }
+  @keyframes feverWiggle { from { transform: translateX(-50%) rotate(-2.5deg) scale(1); } to { transform: translateX(-50%) rotate(1.5deg) scale(1.05); } }
+
+  .section-banner {
+    position: absolute; z-index: 27; left: 50%; top: 108px; transform: translateX(-50%) translateY(-6px) scale(.96);
+    background: rgba(255,248,252,.96); color: #3a1c50; border-radius: 999px;
+    box-shadow: 0 16px 38px rgba(0,0,0,.38);
+    padding: 8px 24px 10px; font-size: clamp(17px, 4.6vw, 24px); font-weight: 800; white-space: nowrap;
+    opacity: 0; pointer-events: none; transition: opacity .22s ease, transform .22s cubic-bezier(.2,1.4,.4,1);
+  }
+  .section-banner.show { opacity: 1; transform: translateX(-50%) translateY(0) rotate(-1deg) scale(1); }
+  .section-banner b { color: #f25c92; }
+  .section-banner .g { font-size: 1.15em; }
+
+  .countdown {
+    position: absolute; z-index: 40; inset: 0; display: none; place-items: center; pointer-events: none;
+    font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: clamp(72px, 18vw, 128px); color: #fff;
+    text-shadow: 0 6px 0 rgba(242,92,146,.75), 0 18px 44px rgba(0,0,0,.5);
+  }
+  .countdown.show { display: grid; }
+
+  /* ---------- mascot ---------- */
+  .mascot-wrap { position: absolute; z-index: 22; left: 3.5%; bottom: 108px; width: 172px; pointer-events: none; text-align: center; }
+  .mascot { width: 100%; height: auto; filter: drop-shadow(0 14px 18px rgba(0,0,0,.35)); }
+  .mascot .wing-l { transform-box: fill-box; transform-origin: 92% 32%; animation: flapL .86s ease-in-out infinite alternate; }
+  .mascot .wing-r { transform-box: fill-box; transform-origin: 8% 32%; animation: flapR .86s ease-in-out infinite alternate; }
+  @keyframes flapL { from { transform: rotate(2deg); } to { transform: rotate(-6deg); } }
+  @keyframes flapR { from { transform: rotate(-2deg); } to { transform: rotate(6deg); } }
+  .speech {
+    position: relative; display: inline-block; max-width: 196px;
+    background: rgba(255,248,252,.97); color: #4a2566; border-radius: 18px;
+    box-shadow: 0 12px 28px rgba(0,0,0,.32);
+    padding: 7px 13px; font-size: 16px; font-weight: 700; line-height: 1.4; margin-bottom: 10px;
+  }
+  .speech::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 14px; height: 14px;
+    background: rgba(255,248,252,.97); border-radius: 3px; transform: translateX(-50%) rotate(45deg); }
+  .song-chip { position: absolute; z-index: 22; right: 3.5%; bottom: 118px; width: 186px; pointer-events: none;
+    background: rgba(26,13,42,.58); border: 1px solid rgba(255,255,255,.18); border-radius: 20px;
+    box-shadow: 0 12px 28px rgba(0,0,0,.30); backdrop-filter: blur(8px); padding: 12px 15px; }
+  .song-chip .t { font-size: 19px; font-weight: 800; line-height: 1.3; }
+  .song-chip .s { font-size: 14px; color: #d9c6ff; line-height: 1.55; }
+  @media (max-width: 900px) { .song-chip { display: none; } }
+  @media (max-width: 640px) {
+    .mascot-wrap { width: 82px; left: 8px; bottom: auto; top: 172px; }
+    .speech { font-size: 12.5px; padding: 5px 9px; width: max-content; max-width: 136px; margin-bottom: 7px; border-radius: 14px; }
+    .gauge-wrap { top: auto; bottom: 14px; left: 12px; width: 106px; }
+    .score-box { min-width: 114px; padding: 5px 12px 7px; border-radius: 15px; }
+    .score-value { font-size: 19px; }
+    .shape-badge { top: 74px; padding: 4px 14px 6px; }
+    .shape-badge .glyph { font-size: 17px; }
+    .shape-badge .next { display: none; }
+    .section-banner { top: 122px; }
+    .moon { width: 44px; height: 44px; top: 126px; right: 16px; }
+    .judge-zone { top: 24%; }
+    .cloud { width: 78px; height: 22px; }
+    .overlay { padding: 10px 12px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+    .panel { padding: 16px 16px 14px; border-radius: 24px; }
+    .game-title { font-size: 40px; }
+    .game-sub { font-size: 14.5px; line-height: 1.55; }
+    .track-card { margin-top: 11px; padding: 8px 12px; }
+    .track-card .disc { width: 40px; height: 40px; }
+    .track-card .name { font-size: 17.5px; }
+    .track-card .meta { font-size: 12.5px; }
+    .legend { gap: 7px; margin-top: 10px; }
+    .legend .item { padding: 6px 9px; border-radius: 14px; }
+    .legend .glyph { width: 26px; font-size: 24px; }
+    .legend .how { font-size: 13.5px; }
+    .legend .how b { font-size: 14.5px; }
+    .legend .how span { font-size: 11.5px; }
+    .opt-label { margin: 11px 0 6px; font-size: 13px; }
+    .seg button { padding: 6px 4px 5px; font-size: 16px; border-radius: 14px; }
+    .start-btn { margin-top: 13px; padding: 12px; font-size: 22px; }
+    .howto { margin-top: 10px; font-size: 12.5px; line-height: 1.65; }
+    .rank { font-size: 72px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .star, .mascot .wing-l, .mascot .wing-r, .stage.fever .fever-banner,
+    .legend .glyph { animation: none !important; }
+  }
+
+  /* ---------- overlays ---------- */
+  .overlay {
+    position: absolute; inset: 0; z-index: 50; display: none;
+    place-items: center; padding: 18px 14px calc(18px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    background: rgba(21,11,36,.48);
+    overflow-y: auto;
+  }
+  .overlay.show { display: grid; }
+  .panel {
+    width: min(510px, 100%);
+    background: linear-gradient(180deg, #fffafd 0%, #fdf1f8 100%); color: #3a1c50;
+    border-radius: 30px; box-shadow: 0 28px 70px rgba(0,0,0,.48);
+    padding: 24px 24px 20px; text-align: center;
+    margin: auto;
+  }
+  .game-title { margin: 0; font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: clamp(42px, 11vw, 60px); line-height: 1.1; letter-spacing: .5px; color: #3a1c50; }
+  .game-title .pink { color: #f25c92; } .game-title .gold { color: #f5a623; }
+  .game-sub { margin: 6px 0 0; font-size: 16.5px; font-weight: 700; line-height: 1.65; color: #7a639e; }
+  .game-sub b { color: #f25c92; }
+  .track-card { margin: 15px 0 4px; background: #f6eafd; border-radius: 20px; padding: 10px 14px; display: flex; align-items: center; gap: 13px; text-align: left; }
+  .track-card .disc { flex: none; width: 48px; height: 48px; border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%, #fff 0 18%, #ff8fb5 19% 42%, #8b5cf6 43% 72%, #3a1c50 73% 100%);
+    box-shadow: 0 8px 18px rgba(139,92,246,.4); display: grid; place-items: center; color: #fff; font-size: 17px;
+    text-shadow: 0 2px 6px rgba(0,0,0,.4); }
+  .track-card .name { font-size: 20px; font-weight: 800; line-height: 1.25; }
+  .track-card .meta { font-size: 14px; color: #7a639e; }
+
+  .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 14px; text-align: left; }
+  .legend .item { display: flex; gap: 9px; align-items: center; background: #fff; border: 2px solid #f0e2f7; border-radius: 18px; padding: 8px 11px; }
+  .legend .glyph { flex: none; width: 34px; text-align: center; font-size: 30px; line-height: 1; animation: glyphBounce 1.72s ease-in-out infinite alternate; }
+  .legend .item:nth-child(2) .glyph { animation-delay: .43s; }
+  .legend .item:nth-child(3) .glyph { animation-delay: .86s; }
+  .legend .item:nth-child(4) .glyph { animation-delay: 1.29s; }
+  @keyframes glyphBounce { from { transform: translateY(1px) rotate(-4deg); } to { transform: translateY(-4px) rotate(4deg); } }
+  .legend .how { font-size: 15.5px; line-height: 1.35; }
+  .legend .how b { font-size: 16.5px; font-weight: 800; }
+  .legend .how span { color: #7a639e; display: block; font-size: 13px; font-weight: 700; }
+
+  .opt-label { margin: 16px 0 8px; font-size: 14.5px; font-weight: 700; color: #7a639e; text-align: left; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 9px; }
+  .seg button {
+    background: #fff; color: #3a1c50; border: 2px solid #ecd9f5; border-radius: 18px;
+    padding: 8px 4px 7px; font-size: 18px; line-height: 1.25;
+    transition: transform .12s ease, background .12s ease, border-color .12s ease;
+  }
+  .seg button small { display: block; font-size: 12px; color: #a58cc4; }
+  .seg button:hover { border-color: #ffb3cd; }
+  .seg button[aria-pressed="true"] { background: #ffd166; border-color: #f5a623; transform: scale(1.02); box-shadow: 0 8px 20px rgba(245,166,35,.35); }
+  .seg button[aria-pressed="true"] small { color: #8a6414; }
+  .start-btn {
+    margin-top: 18px; width: 100%; padding: 15px; border: none; border-radius: 999px;
+    background: linear-gradient(180deg, #ff8fb5 0%, #f25c92 100%); color: #fff;
+    box-shadow: 0 8px 0 #c93a6e, 0 18px 34px rgba(242,92,146,.4);
+    font-size: 25px; font-weight: 800; letter-spacing: 2px;
+    transition: transform .1s ease, box-shadow .1s ease;
+  }
+  .start-btn:hover { transform: translateY(-1px); box-shadow: 0 9px 0 #c93a6e, 0 20px 36px rgba(242,92,146,.45); }
+  .start-btn:active { transform: translateY(5px); box-shadow: 0 3px 0 #c93a6e, 0 10px 22px rgba(242,92,146,.4); }
+  .howto { margin: 14px 0 0; font-size: 14.5px; font-weight: 700; color: #7a639e; line-height: 1.75; }
+  .howto kbd { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 12px; background: #3a1c50; color: #fff; padding: 2px 8px; border-radius: 8px; box-shadow: 0 3px 0 #221136; }
+  .ghost-btn { margin-top: 12px; width: 100%; padding: 11px; background: #fff; color: #3a1c50; border: 2px solid #ecd9f5; border-radius: 999px; font-size: 18px; transition: transform .1s ease, border-color .1s ease; }
+  .ghost-btn:hover { border-color: #ffb3cd; }
+  .ghost-btn:active { transform: scale(.98); }
+
+  .rank { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 92px; line-height: 1.05; color: #f5a623; text-shadow: 0 6px 0 rgba(58,28,80,.16); margin: 2px 0; }
+  .rank.a { color: #f25c92; } .rank.b { color: #2bb3a3; } .rank.c { color: #8b5cf6; }
+  .result-score { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 30px; color: #3a1c50; }
+  .result-comment { font-size: 17px; font-weight: 700; color: #7a639e; margin: 8px 0 0; }
+  .result-shape { margin-top: 13px; font-size: 17px; font-weight: 700; background: #f6eafd; border-radius: 18px; padding: 9px 12px; }
+  .result-shape .glyph { font-size: 26px; color: #f5a623; vertical-align: -3px; }
+  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 13px; }
+  .stat { background: #f6eafd; border-radius: 16px; padding: 9px 4px; }
+  .stat .k { font-family: "Baloo 2", sans-serif; font-weight: 700; font-size: 10.5px; color: #7a639e; letter-spacing: 1px; }
+  .stat .v { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 19px; margin-top: 3px; }
+  .shape-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-top: 9px; }
+  .shape-stats .stat .glyph { font-size: 22px; line-height: 1.1; }
+  .panel h2 { margin: 0; font-size: 30px; font-weight: 800; }
+</style>
+</head>
+<body>
+<main class="app">
+  <section class="stage" id="stage" aria-label="SHAPE UP! ぽっぷ☆リズム">
+    <div class="stars" id="stars"></div>
+    <div class="moon"></div>
+    <div class="cloud" style="top:16%;left:8%"></div>
+    <div class="cloud" style="top:26%;right:10%"></div>
+    <div class="cloud" style="top:10%;left:38%"></div>
+    <div class="floor"></div>
+
+    <canvas id="field" aria-label="プレイ画面。ノーツは奥から近づいて大きくなりながら丸から変形し、形によって叩き方が変わります"></canvas>
+
+    <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+
+    <div class="hud">
+      <div class="score-box">
+        <div class="score-label">SCORE</div>
+        <div class="score-value" id="scoreValue">0000000</div>
+      </div>
+      <div class="spacer"></div>
+      <button class="icon-btn" id="muteBtn" aria-label="音を消す" title="音 ON/OFF (M)">♪</button>
+      <button class="icon-btn" id="pauseBtn" aria-label="一時停止" title="一時停止 (P)">❚❚</button>
+    </div>
+
+    <div class="shape-badge" id="shapeBadge" aria-hidden="true">
+      <span class="glyph" id="shapeGlyph">●</span><span class="lv" id="shapeLv">SHAPE Lv.1</span>
+      <span class="next" id="shapeNext">コンボで形が育つよ</span>
+    </div>
+
+    <div class="gauge-wrap" aria-hidden="true">
+      <div class="gauge-label">SHAPE GAUGE</div>
+      <div class="gauge"><div class="gauge-fill" id="gaugeFill"></div></div>
+    </div>
+
+    <div class="section-banner" id="sectionBanner"></div>
+    <div class="fever-banner">★ SHAPE UP TIME ★</div>
+    <div class="judge-zone" aria-hidden="true">
+      <div class="judgment" id="judgment"></div>
+      <div class="combo" id="combo"></div>
+    </div>
+
+    <div class="mascot-wrap" aria-hidden="true">
+      <div class="speech" id="speech">ねむいけど、かたち変えるよ…</div>
+      <div id="mascot"></div>
+    </div>
+
+    <div class="song-chip" aria-hidden="true">
+      <div class="t">♪ SHAPE UP☆ぽっぷ</div>
+      <div class="s">BPM 140 ／ 約30秒<br><span id="chipDiff">ふつう</span>・<span id="chipCount"></span>ノーツ</div>
+    </div>
+
+    <div class="countdown" id="countdown"></div>
+
+    <!-- title -->
+    <div class="overlay show" id="titleOverlay">
+      <div class="panel">
+        <h1 class="game-title"><span class="pink">SHAPE</span> <span class="gold">UP!</span></h1>
+        <p class="game-sub">ぽっぷ☆リズム<br>ノーツは<b>奥から近づいて</b>●から変形する。<br>大きくなって重なったら叩く！</p>
+        <div class="track-card">
+          <div class="disc">♪</div>
+          <div>
+            <div class="name">SHAPE UP☆ぽっぷ</div>
+            <div class="meta">BPM 140 ／ 約30秒 ／ すみれと一緒</div>
+          </div>
+        </div>
+
+        <div class="legend" aria-label="形ごとの叩き方">
+          <div class="item"><div class="glyph" style="color:#ff8fb5">●</div><div class="how"><b>まる</b><span>ターゲットでタップ</span></div></div>
+          <div class="item"><div class="glyph" style="color:#5eead4">■</div><div class="how"><b>しかく</b><span>押して、届くまで長押し</span></div></div>
+          <div class="item"><div class="glyph" style="color:#f5a623">▲</div><div class="how"><b>さんかく</b><span>移動先を追って叩く</span></div></div>
+          <div class="item"><div class="glyph" style="color:#ffd166">★</div><div class="how"><b>ほし</b><span>判定がひろい＋ボーナス</span></div></div>
+        </div>
+
+        <p class="opt-label">むずかしさ（1曲・2段階だけ）</p>
+        <div class="seg" id="diffSeg" role="group" aria-label="むずかしさ">
+          <button type="button" data-diff="easy" aria-pressed="false">かんたん<small id="cnt-easy"></small></button>
+          <button type="button" data-diff="normal" aria-pressed="true">ふつう<small id="cnt-normal"></small></button>
+        </div>
+
+        <button class="start-btn" id="startBtn">▶ スタート</button>
+        <p class="howto">
+          曲が進むと新しい形が登場するよ（●→■→▲→★）<br>
+          キーボードは <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd> ／ スマホはターゲットをタップ・長押し
+        </p>
+      </div>
+    </div>
+
+    <!-- pause -->
+    <div class="overlay" id="pauseOverlay">
+      <div class="panel">
+        <h2>ひとやすみ…</h2>
+        <p class="game-sub">すみれも、ちょっとねむい</p>
+        <button class="start-btn" id="resumeBtn">▶ つづける</button>
+        <button class="ghost-btn" id="restartBtn">↻ はじめから</button>
+        <button class="ghost-btn" id="quitBtn">タイトルにもどる</button>
+      </div>
+    </div>
+
+    <!-- result -->
+    <div class="overlay" id="resultOverlay">
+      <div class="panel">
+        <h2>けっかはっぴょう</h2>
+        <div class="rank" id="rank">S</div>
+        <div class="result-score" id="resultScore">0</div>
+        <p class="result-comment" id="resultComment"></p>
+        <div class="result-shape" id="resultShape"></div>
+        <div class="stat-grid">
+          <div class="stat"><div class="k">PERFECT</div><div class="v" id="stPerfect">0</div></div>
+          <div class="stat"><div class="k">GREAT</div><div class="v" id="stGreat">0</div></div>
+          <div class="stat"><div class="k">GOOD</div><div class="v" id="stGood">0</div></div>
+          <div class="stat"><div class="k">MISS</div><div class="v" id="stMiss">0</div></div>
+          <div class="stat"><div class="k">MAX COMBO</div><div class="v" id="stCombo">0</div></div>
+          <div class="stat"><div class="k">ACCURACY</div><div class="v" id="stAcc">0%</div></div>
+        </div>
+        <div class="shape-stats" id="shapeStats" aria-label="形ごとの成功数"></div>
+        <button class="start-btn" id="retryBtn">↻ もういっかい</button>
+        <button class="ghost-btn" id="toTitleBtn">タイトルにもどる</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* ============================================================
+   SHAPE UP! ぽっぷ☆リズム
+   テーマ「SHAPE UP」= ノーツが奥から近づいて大きくなりながら
+   ● から変形し、完成した形が叩き方（判定）を決める音ゲー。
+   落下ではなく、手前に迫ってくる形。音も8bitではなく、
+   丸いポップなシンセ（サイン＋倍音のプラック、やわらかい
+   パッド、丸いベース）で鳴らす。
+     ● まる   : タップ
+     ■ しかく : 長押し（しっぽが届くまで押し続ける）
+     ▲ さんかく: 隣のターゲットへ移動する。移動先で判定
+     ★ ほし   : 判定ウィンドウが広く、ボーナス付き
+   曲の進行で形が解禁される（4小節ごと）ので、読み方が
+   段階的に変わっていく。音楽も譜面も WebAudio でその場生成。
+   ============================================================ */
+var BPM = 140;
+var BEAT = 60 / BPM;
+var BARS = 16;
+var SONG_BEATS = BARS * 4;
+var END_BEATS = SONG_BEATS + 2;
+var WIN = { perfect: 0.065, great: 0.115, good: 0.17 };
+var STAR_WIN = { perfect: 0.095, great: 0.155, good: 0.235 }; // ★は判定が広い
+
+var stage = document.getElementById("stage");
+var canvas = document.getElementById("field");
+var ctx = canvas.getContext("2d");
+var scoreEl = document.getElementById("scoreValue");
+var judgmentEl = document.getElementById("judgment");
+var comboEl = document.getElementById("combo");
+var gaugeFill = document.getElementById("gaugeFill");
+var progressFill = document.getElementById("progressFill");
+var countdownEl = document.getElementById("countdown");
+var speechEl = document.getElementById("speech");
+var bannerEl = document.getElementById("sectionBanner");
+var LANE_COLORS = ["#ff8fb5", "#5eead4", "#ffd166", "#b79cff"];
+var TYPE_GLYPH = { tap: "●", hold: "■", slide: "▲", star: "★" };
+var TYPE_NAME = { tap: "まる", hold: "しかく", slide: "さんかく", star: "ほし" };
+
+/* コンボで育つ自分の形（SHAPE Lv） */
+var SHAPE_LEVELS = [
+  { combo: 0,  glyph: "●", name: "まる" },
+  { combo: 10, glyph: "■", name: "しかく" },
+  { combo: 25, glyph: "▲", name: "さんかく" },
+  { combo: 45, glyph: "⬟", name: "ごかく" },
+  { combo: 70, glyph: "★", name: "ほし" }
+];
+
+/* ---------------- background stars ---------------- */
+(function makeStars() {
+  var box = document.getElementById("stars");
+  var colors = ["#ffffff", "#ffd6e7", "#ffe9a8", "#c9a7ff", "#b8fff2"];
+  for (var i = 0; i < 90; i++) {
+    var s = document.createElement("div");
+    s.className = "star";
+    var size = [2, 3, 3, 4][i % 4];
+    s.style.width = size + "px"; s.style.height = size + "px";
+    s.style.left = (Math.random() * 100) + "%";
+    s.style.top = (Math.random() * 78) + "%";
+    s.style.background = colors[i % colors.length];
+    s.style.animationDelay = (Math.random() * 1.8) + "s";
+    box.appendChild(s);
+  }
+})();
+
+/* ---------------- mascot (蛾娘すみれ風・なめらか版) ---------------- */
+(function makeMascot() {
+  var svg = '<svg class="mascot" viewBox="0 0 200 224" role="img" aria-label="蛾娘すみれ">'
+    /* 羽（ふもふも） */
+    + '<g class="wing-l"><ellipse cx="34" cy="118" rx="34" ry="52" fill="#e9ddff" opacity="0.92" transform="rotate(18 34 118)"/>'
+    + '<ellipse cx="44" cy="158" rx="24" ry="34" fill="#d9c6ff" opacity="0.9" transform="rotate(24 44 158)"/>'
+    + '<circle cx="30" cy="104" r="7" fill="#ffb3cd" opacity="0.75"/><circle cx="46" cy="140" r="5" fill="#ffb3cd" opacity="0.7"/></g>'
+    + '<g class="wing-r"><ellipse cx="166" cy="118" rx="34" ry="52" fill="#e9ddff" opacity="0.92" transform="rotate(-18 166 118)"/>'
+    + '<ellipse cx="156" cy="158" rx="24" ry="34" fill="#d9c6ff" opacity="0.9" transform="rotate(-24 156 158)"/>'
+    + '<circle cx="170" cy="104" r="7" fill="#ffb3cd" opacity="0.75"/><circle cx="154" cy="140" r="5" fill="#ffb3cd" opacity="0.7"/></g>'
+    /* 触角 */
+    + '<path d="M84 34 Q70 12 52 10" fill="none" stroke="#8b5cf6" stroke-width="5" stroke-linecap="round"/>'
+    + '<path d="M116 34 Q130 12 148 10" fill="none" stroke="#8b5cf6" stroke-width="5" stroke-linecap="round"/>'
+    + '<circle cx="50" cy="10" r="9" fill="#e9ddff"/><circle cx="150" cy="10" r="9" fill="#e9ddff"/>'
+    /* 後ろ髪とツインお団子 */
+    + '<path d="M100 30 C58 30 46 62 50 96 C52 118 60 132 68 140 L132 140 C140 132 148 118 150 96 C154 62 142 30 100 30 Z" fill="#b074be"/>'
+    + '<circle cx="52" cy="46" r="25" fill="#b074be"/><circle cx="148" cy="46" r="25" fill="#b074be"/>'
+    + '<circle cx="44" cy="38" r="8" fill="#c98fd2"/><circle cx="140" cy="38" r="8" fill="#c98fd2"/>'
+    + '<path d="M52 66 q6 8 0 14 M148 66 q-6 8 0 14" fill="none" stroke="#8b5cf6" stroke-width="4" stroke-linecap="round"/>'
+    /* 顔 */
+    + '<ellipse cx="100" cy="92" rx="43" ry="39" fill="#ffe3d0"/>'
+    /* 前髪 */
+    + '<path d="M57 88 C54 52 74 38 100 38 C126 38 146 52 143 88 C136 70 128 66 122 78 C116 64 106 62 100 76 C94 62 84 64 78 78 C72 66 64 70 57 88 Z" fill="#b074be"/>'
+    /* ジト目（金色・半目） */
+    + '<ellipse cx="82" cy="98" rx="7.5" ry="6" fill="#ffcf4d"/><ellipse cx="118" cy="98" rx="7.5" ry="6" fill="#ffcf4d"/>'
+    + '<circle cx="82" cy="99" r="3" fill="#5b3a1a"/><circle cx="118" cy="99" r="3" fill="#5b3a1a"/>'
+    + '<path d="M72 93 Q82 89 92 93 M108 93 Q118 89 128 93" fill="none" stroke="#4a2566" stroke-width="4.5" stroke-linecap="round"/>'
+    + '<circle cx="84.5" cy="96" r="1.8" fill="#fff"/><circle cx="120.5" cy="96" r="1.8" fill="#fff"/>'
+    /* ほっぺ・口 */
+    + '<ellipse cx="70" cy="110" rx="9" ry="5.5" fill="#ffb3cd" opacity="0.8"/><ellipse cx="130" cy="110" rx="9" ry="5.5" fill="#ffb3cd" opacity="0.8"/>'
+    + '<path d="M95 113 Q100 117 105 113" fill="none" stroke="#a85a72" stroke-width="3.5" stroke-linecap="round"/>'
+    /* 体（ふわふわ襟＋ワンピース） */
+    + '<path d="M100 128 C78 128 70 146 66 176 C64 192 76 198 100 198 C124 198 136 192 134 176 C130 146 122 128 100 128 Z" fill="#8b5cf6"/>'
+    + '<ellipse cx="100" cy="134" rx="30" ry="13" fill="#f3eaff"/>'
+    + '<path d="M100 150 l4.5 9.5 10.5 1.2 -7.8 7 2.2 10.3 -9.4 -5.4 -9.4 5.4 2.2 -10.3 -7.8 -7 10.5 -1.2 Z" fill="#ffd166"/>'
+    + '<ellipse cx="63" cy="158" rx="10" ry="16" fill="#ffe3d0" transform="rotate(18 63 158)"/>'
+    + '<ellipse cx="137" cy="158" rx="10" ry="16" fill="#ffe3d0" transform="rotate(-18 137 158)"/>'
+    /* ニーソと靴 */
+    + '<rect x="80" y="194" width="13" height="18" rx="6" fill="#fff"/><rect x="107" y="194" width="13" height="18" rx="6" fill="#fff"/>'
+    + '<rect x="80" y="194" width="13" height="6" rx="3" fill="#ff8fb5"/><rect x="107" y="194" width="13" height="6" rx="3" fill="#ff8fb5"/>'
+    + '<ellipse cx="86" cy="216" rx="11" ry="6" fill="#3a1c50"/><ellipse cx="114" cy="216" rx="11" ry="6" fill="#3a1c50"/>'
+    + '</svg>';
+  document.getElementById("mascot").innerHTML = svg;
+})();
+
+/* ---------------- song data ---------------- */
+function midi(name) {
+  var table = { C:0, "C#":1, Db:1, D:2, "D#":3, Eb:3, E:4, F:5, "F#":6, Gb:6, G:7, "G#":8, Ab:8, A:9, "A#":10, Bb:10, B:11 };
+  var m = /^([A-G][#b]?)(-?\d)$/.exec(name);
+  return table[m[1]] + (parseInt(m[2], 10) + 1) * 12;
+}
+function freq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+/* 1小節 = 8分音符 x8。 "-" は休符 */
+var MELODY = [
+  "E5 G5 C6 -  B5 G5 A5 G5",
+  "A5 E5 A5 C6 B5 A5 G5 E5",
+  "F5 A5 C6 A5 G5 F5 E5 F5",
+  "D5 G5 B5 G5 A5 B5 D6 B5",
+  "E5 G5 C6 G5 A5 G5 E5 D5",
+  "C5 E5 A5 E5 F5 E5 D5 B4",
+  "F5 A5 C6 A5 Bb5 A5 G5 F5",
+  "G5 B5 D6 B5 A5 G5 E5 D5",
+  "A5 C6 E6 C6 B5 A5 G5 A5",
+  "A5 F5 A5 C6 B5 A5 G5 F5",
+  "G5 E5 G5 C6 D6 C6 B5 G5",
+  "B5 D6 G5 B5 A5 B5 D6 -",
+  "F5 A5 C6 A5 G5 A5 Bb5 A5",
+  "B5 G5 B5 D6 C6 B5 A5 G5",
+  "E5 G5 C6 G5 A5 B5 C6 -",
+  "D6 B5 G5 B5 C6 -  -  -"
+];
+var CHORDS = [
+  ["C3","C4","E4","G4"], ["A2","A3","C4","E4"], ["F3","F3","A3","C4"], ["G3","G3","B3","D4"],
+  ["C3","C4","E4","G4"], ["A2","A3","C4","E4"], ["F3","F3","A3","C4"], ["G3","G3","B3","D4"],
+  ["A2","A3","C4","E4"], ["F3","F3","A3","C4"], ["C3","C4","E4","G4"], ["G3","G3","B3","D4"],
+  ["F3","F3","A3","C4"], ["G3","G3","B3","D4"], ["C3","C4","E4","G4"], ["G3","G3","B3","D4"]
+];
+var melodySteps = [];
+MELODY.forEach(function (bar, bi) {
+  bar.trim().split(/\s+/).forEach(function (tok, si) {
+    if (tok !== "-") melodySteps.push({ beat: bi * 4 + si * 0.5, midi: midi(tok), step: bi * 8 + si });
+  });
+});
+
+/* ---------------- chart generation ----------------
+   形の解禁スケジュール（読み方が段階的に変わる）:
+     小節 1-4  : ● タップだけ
+     小節 5-8  : ■ 長押しが登場（小節頭）
+     小節 9-12 : ▲ レーン移動が登場（裏拍）
+     小節13-16 : ★ ボーナス＋全種ミックスのフィナーレ        */
+function laneForPitch(m) {
+  var lane = Math.floor((m - 71) / 4);
+  return Math.max(0, Math.min(3, lane));
+}
+function buildChart(diff) {
+  var notes = [];
+  melodySteps.forEach(function (s) {
+    var bar = Math.floor(s.step / 8);
+    var inBar = s.step % 8;
+    var include;
+    if (diff === "easy") include = (inBar % 2 === 0);                    // 4分中心
+    else include = (inBar % 2 === 0) || (inBar % 4 === 1) || (bar >= 12 && inBar === 6);
+    if (!include) return;
+
+    var type = "tap";
+    if (bar >= 4 && bar < 8) {
+      if (inBar === 0) type = "hold";
+      else if (diff === "normal" && bar >= 6 && inBar === 4) type = "hold";
+    } else if (bar >= 8 && bar < 12) {
+      if (inBar === 2 || (diff === "normal" && inBar === 6)) type = "slide";
+    } else if (bar >= 12) {
+      if (inBar === 0) type = "star";
+      else if (inBar === 4) type = (bar === 12 || bar === 14) ? "hold" : (bar === 13 ? "slide" : "star");
+    }
+    notes.push({
+      beat: s.beat, lane: laneForPitch(s.midi), type: type,
+      durBeats: type === "hold" ? (diff === "easy" ? 1.25 : 1.5) : 0,
+      originLane: -1, dir: 0
+    });
+  });
+
+  /* 長押し中は邪魔なノーツを間引く（同じレーンは全区間、他レーンは頭の0.75拍） */
+  var holds = notes.filter(function (n) { return n.type === "hold"; });
+  notes = notes.filter(function (n) {
+    return !holds.some(function (h) {
+      if (h === n || n.beat <= h.beat) return false;
+      if (n.lane === h.lane || diff === "easy") return n.beat < h.beat + h.durBeats;
+      return n.beat < h.beat + 0.75;
+    });
+  });
+
+  /* ▲ の移動元レーンを決める（隣のレーン。同拍で重なるなら反対側、それも無理なら●に戻す） */
+  var slideCount = 0;
+  notes.forEach(function (n) {
+    if (n.type !== "slide") return;
+    var preferred = (slideCount++ % 2 === 0) ? 1 : -1; // 移動方向（target から見て origin は逆）
+    var candidates = [n.lane - preferred, n.lane + preferred];
+    for (var i = 0; i < candidates.length; i++) {
+      var origin = candidates[i];
+      if (origin < 0 || origin > 3) continue;
+      var clash = notes.some(function (o) {
+        return o !== n && o.beat === n.beat && (o.lane === origin || o.originLane === origin);
+      });
+      if (!clash) { n.originLane = origin; n.dir = n.lane - origin; break; }
+    }
+    if (n.originLane < 0) n.type = "tap";
+  });
+
+  /* ふつうだけ、フィナーレの★に同時押しを添える */
+  if (diff === "normal") {
+    notes.slice().forEach(function (n) {
+      var bar = Math.floor(n.beat / 4);
+      if (n.type === "star" && (bar === 12 || bar === 15) && n.beat % 4 === 0 || (n.type === "star" && n.beat === 62)) {
+        var lane2 = (n.lane + 2) % 4;
+        var exists = notes.some(function (o) { return o.beat === n.beat && o.lane === lane2; });
+        if (!exists) notes.push({ beat: n.beat, lane: lane2, type: "star", durBeats: 0, originLane: -1, dir: 0 });
+      }
+    });
+  }
+
+  notes.sort(function (a, b) { return a.beat - b.beat || a.lane - b.lane; });
+  return notes.filter(function (n, i) {
+    return i === 0 || !(n.beat === notes[i - 1].beat && n.lane === notes[i - 1].lane);
+  });
+}
+["easy", "normal"].forEach(function (d) {
+  document.getElementById("cnt-" + d).textContent = buildChart(d).length + "ノーツ";
+});
+
+/* ---------------- audio ---------------- */
+var AC = null, master = null, musicGain = null, sfxGain = null, noiseBuf = null;
+var sources = [];
+var muted = false;
+
+function initAudio() {
+  if (AC) return;
+  var Ctx = window.AudioContext || window.webkitAudioContext;
+  AC = new Ctx();
+  var comp = AC.createDynamicsCompressor();
+  comp.threshold.value = -16; comp.ratio.value = 6;
+  master = AC.createGain(); master.gain.value = muted ? 0 : 0.9;
+  master.connect(comp); comp.connect(AC.destination);
+  musicGain = AC.createGain(); musicGain.gain.value = 0.85; musicGain.connect(master);
+  sfxGain = AC.createGain(); sfxGain.gain.value = 0.9; sfxGain.connect(master);
+  noiseBuf = AC.createBuffer(1, AC.sampleRate * 0.5, AC.sampleRate);
+  var data = noiseBuf.getChannelData(0);
+  for (var i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+}
+function track(src) { sources.push(src); return src; }
+function stopAllSources() {
+  sources.forEach(function (s) { try { s.stop(); } catch (e) {} });
+  sources = [];
+}
+/* 丸いポップ音の1声: サイン/三角波＋倍音、やわらかいアタック、任意でローパス */
+function tone(opts) {
+  var peak = opts.gain || 0.15;
+  var attack = opts.attack != null ? opts.attack : 0.008;
+  var sustain = opts.sustain != null ? opts.sustain : 0.55;
+  var input = opts.dest || musicGain;
+  if (opts.filterFreq) {
+    var filter = AC.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = opts.filterFreq;
+    filter.connect(input);
+    input = filter;
+  }
+  function voice(freq, slideTo, type, level, decayMul) {
+    var osc = AC.createOscillator();
+    var g = AC.createGain();
+    osc.type = type;
+    if (opts.detune) osc.detune.value = opts.detune;
+    osc.frequency.setValueAtTime(freq, opts.at);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, opts.at + opts.dur);
+    var sustainAt = opts.at + attack + Math.min(0.09, opts.dur * 0.35);
+    g.gain.setValueAtTime(0.0001, opts.at);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), opts.at + attack);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0001, level * sustain), sustainAt);
+    g.gain.exponentialRampToValueAtTime(0.0001, opts.at + opts.dur * decayMul);
+    osc.connect(g); g.connect(input);
+    track(osc);
+    osc.start(opts.at); osc.stop(opts.at + opts.dur + 0.05);
+  }
+  voice(opts.freq, opts.slideTo, opts.type || "sine", peak, 1);
+  if (opts.harmonic) {
+    voice(opts.freq * 2, opts.slideTo ? opts.slideTo * 2 : null, "sine", peak * opts.harmonic, 0.65);
+  }
+}
+function noise(opts) {
+  var src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  var filter = AC.createBiquadFilter();
+  filter.type = opts.filterType || "highpass";
+  filter.frequency.value = opts.filterFreq || 6000;
+  var g = AC.createGain();
+  g.gain.setValueAtTime(0.0001, opts.at);
+  g.gain.exponentialRampToValueAtTime(opts.gain || 0.08, opts.at + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, opts.at + opts.dur);
+  src.connect(filter); filter.connect(g); g.connect(opts.dest || musicGain);
+  track(src);
+  src.start(opts.at); src.stop(opts.at + opts.dur + 0.05);
+}
+
+function scheduleSong(startAt) {
+  for (var c = 4; c >= 1; c--) {
+    tone({ freq: c === 1 ? 1046 : 784, at: startAt - c * BEAT, dur: 0.16, gain: 0.10, harmonic: 0.3, sustain: 0.35, dest: sfxGain });
+  }
+  /* メロディ: 丸いプラック（サイン＋倍音）。8bitの矩形波は使わない */
+  melodySteps.forEach(function (s) {
+    var at = startAt + s.beat * BEAT;
+    var long = (s.beat >= 62);
+    tone({ freq: freq(s.midi), at: at, dur: long ? BEAT * 3.4 : BEAT * 0.62, gain: 0.20,
+           harmonic: 0.38, attack: 0.007, sustain: long ? 0.65 : 0.42, filterFreq: 5200 });
+    tone({ freq: freq(s.midi - 12), at: at, dur: BEAT * 0.5, gain: 0.045, type: "triangle", attack: 0.01, sustain: 0.5 });
+  });
+  for (var bar = 0; bar < BARS; bar++) {
+    var chord = CHORDS[bar];
+    var root = midi(chord[0]);
+    var tones = chord.slice(1).map(midi);
+    var barAt = startAt + bar * 4 * BEAT;
+    /* ベース: 丸く弾む三角波＋倍音 */
+    var bassPat = [0, 0, 12, 0, 7, 0, 12, 10];
+    for (var i = 0; i < 8; i++) {
+      tone({ freq: freq(root + bassPat[i]), at: barAt + i * BEAT * 0.5, dur: BEAT * 0.5,
+             gain: 0.23, type: "triangle", harmonic: 0.22, attack: 0.01, sustain: 0.65, filterFreq: 1400 });
+    }
+    if (bar >= 4) {
+      /* アルペジオ: オルゴール寄りのサイン */
+      for (var a = 0; a < 16; a++) {
+        var m = tones[a % tones.length] + 12;
+        tone({ freq: freq(m), at: barAt + a * BEAT * 0.25, dur: BEAT * 0.3, gain: 0.030,
+               harmonic: 0.5, attack: 0.004, sustain: 0.3 });
+      }
+    } else {
+      /* パッド: デチューンした三角波をローパスで丸める */
+      tones.forEach(function (mm) {
+        [-7, 7].forEach(function (det) {
+          tone({ freq: freq(mm), at: barAt, dur: BEAT * 3.9, gain: 0.021, type: "triangle",
+                 detune: det, attack: 0.16, sustain: 0.9, filterFreq: 1100 });
+        });
+      });
+    }
+    /* ドラム: 丸いキック、やわらかいスネア/ハット */
+    [0, 2].forEach(function (b) {
+      tone({ freq: 150, slideTo: 48, at: barAt + b * BEAT, dur: 0.15, gain: 0.46, sustain: 0.35 });
+    });
+    if (bar % 2 === 1) {
+      tone({ freq: 150, slideTo: 48, at: barAt + 3.5 * BEAT, dur: 0.13, gain: 0.30, sustain: 0.35 });
+    }
+    [1, 3].forEach(function (b) {
+      noise({ at: barAt + b * BEAT, dur: 0.10, gain: 0.105, filterType: "bandpass", filterFreq: 1650 });
+      tone({ freq: 196, at: barAt + b * BEAT, dur: 0.07, gain: 0.035, sustain: 0.3 });
+    });
+    for (var h = 0; h < 8; h++) {
+      noise({ at: barAt + h * BEAT * 0.5, dur: h % 2 ? 0.05 : 0.028, gain: h % 2 ? 0.042 : 0.022, filterFreq: 8200 });
+    }
+    /* 新しい形が解禁される小節で「SHAPE UP!」ジングル */
+    if (bar === 4 || bar === 8 || bar === 12) {
+      [72, 76, 79, 84].forEach(function (mm, i2) {
+        tone({ freq: freq(mm), at: barAt - BEAT + i2 * BEAT * 0.25, dur: BEAT * 0.42, gain: 0.075,
+               harmonic: 0.45, sustain: 0.4, dest: sfxGain });
+      });
+    }
+  }
+  var endAt = startAt + SONG_BEATS * BEAT;
+  [72, 76, 79, 84, 88].forEach(function (m, i) {
+    tone({ freq: freq(m), at: endAt + i * BEAT * 0.25, dur: BEAT * 1.8, gain: 0.13, harmonic: 0.4, sustain: 0.6 });
+  });
+  noise({ at: endAt, dur: 0.5, gain: 0.035, filterFreq: 9000 });
+}
+
+function sfxHit(lane, perfect) {
+  if (!AC) return;
+  var base = [880, 1046, 1174, 1318][lane];
+  /* ぽん、と弾むポップ音 */
+  tone({ freq: base * 1.45, slideTo: base, at: AC.currentTime, dur: 0.13, gain: 0.085,
+         harmonic: 0.3, attack: 0.004, sustain: 0.3, dest: sfxGain });
+  if (perfect) tone({ freq: base * 2, at: AC.currentTime + 0.04, dur: 0.14, gain: 0.04,
+                      harmonic: 0.4, sustain: 0.3, dest: sfxGain });
+}
+function sfxShapeUp() {
+  if (!AC) return;
+  [1046, 1318, 1568].forEach(function (f, i) {
+    tone({ freq: f, at: AC.currentTime + i * 0.06, dur: 0.16, gain: 0.055, harmonic: 0.45, sustain: 0.35, dest: sfxGain });
+  });
+}
+function sfxMiss() {
+  if (!AC) return;
+  tone({ freq: 220, slideTo: 138, at: AC.currentTime, dur: 0.18, gain: 0.05, type: "triangle", sustain: 0.4, dest: sfxGain });
+}
+
+/* ---------------- shape geometry (モーフィング用) ----------------
+   全ての形を「頂点から時計回りに等間隔サンプルした20点」で表すと、
+   点同士を補間するだけで ●→■/▲/★ の変形アニメーションになる。 */
+var SHAPE_PTS = 20;
+function resampleClosed(verts) {
+  var segs = [], total = 0, i;
+  for (i = 0; i < verts.length; i++) {
+    var a = verts[i], b = verts[(i + 1) % verts.length];
+    var len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    segs.push({ a: a, b: b, len: len, start: total });
+    total += len;
+  }
+  var pts = [];
+  for (i = 0; i < SHAPE_PTS; i++) {
+    var d = total * i / SHAPE_PTS;
+    var seg = segs[segs.length - 1];
+    for (var j = 0; j < segs.length; j++) {
+      if (d <= segs[j].start + segs[j].len) { seg = segs[j]; break; }
+    }
+    var t = seg.len ? (d - seg.start) / seg.len : 0;
+    pts.push([seg.a[0] + (seg.b[0] - seg.a[0]) * t, seg.a[1] + (seg.b[1] - seg.a[1]) * t]);
+  }
+  return pts;
+}
+var SHAPES = (function () {
+  var circle = [], star = [], i, ang;
+  for (i = 0; i < 40; i++) {
+    ang = -Math.PI / 2 + i / 40 * Math.PI * 2;
+    circle.push([Math.cos(ang), Math.sin(ang)]);
+  }
+  for (i = 0; i < 10; i++) {
+    ang = -Math.PI / 2 + i / 10 * Math.PI * 2;
+    var r = (i % 2 === 0) ? 1.08 : 0.5;
+    star.push([Math.cos(ang) * r, Math.sin(ang) * r]);
+  }
+  return {
+    tap:   resampleClosed(circle),
+    hold:  resampleClosed([[0, -0.88], [0.88, -0.88], [0.88, 0.88], [-0.88, 0.88], [-0.88, -0.88]]),
+    slide: resampleClosed([[0, -1.02], [0.94, 0.74], [-0.94, 0.74]]),
+    star:  resampleClosed(star)
+  };
+})();
+
+function smoothstep(a, b, x) {
+  var t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+function easeInOut(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+/* morph: 0=● … 1=完成形。rot: 回転（▲が移動方向を向く） */
+function drawShape(cx, cy, radius, type, morph, rot, fill, stroke, lineWidth) {
+  var from = SHAPES.tap, to = SHAPES[type];
+  var cos = Math.cos(rot), sin = Math.sin(rot);
+  ctx.beginPath();
+  for (var i = 0; i < SHAPE_PTS; i++) {
+    var x = from[i][0] + (to[i][0] - from[i][0]) * morph;
+    var y = from[i][1] + (to[i][1] - from[i][1]) * morph;
+    var rx = (x * cos - y * sin) * radius + cx;
+    var ry = (x * sin + y * cos) * radius + cy;
+    if (i === 0) ctx.moveTo(rx, ry); else ctx.lineTo(rx, ry);
+  }
+  ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lineWidth || 4;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  }
+}
+
+/* ---------------- game state ---------------- */
+var state = "title"; // title | playing | paused | finished
+var difficulty = "normal";
+var approach = 2.15; // ノーツが奥から近づいてくる秒数（変形と接近を見せるため少し長め）
+var chart = [];
+var startAt = 0;
+var score, combo, maxCombo, counts, gauge, feverUntilBeat, lastBeat, missSpeechAt;
+var shapeHits, shapeTotals, shapeLevel, maxShapeLevel, lastSection;
+var particles = [];
+var HIT_RATIO = 0.84;
+var geo = { w: 0, h: 0, x0: 0, laneW: 0, hitY: 0, radius: 30, vpX: 0, vpY: 0 };
+var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+var SECTIONS = [
+  { beat: 0,  html: '<span class="g" style="color:#ff8fb5">●</span> まずは<b>タップ</b>！', say: "●をタップだよ〜" },
+  { beat: 16, html: '<b>SHAPE UP!</b> <span class="g" style="color:#2bb3a3">■</span> 長押し登場', say: "■は長押し！しっぽが届くまで" },
+  { beat: 32, html: '<b>SHAPE UP!</b> <span class="g" style="color:#f5a623">▲</span> ターゲット移動登場', say: "▲は隣へ動くよ、追って！" },
+  { beat: 48, html: '<b>SHAPE UP!</b> <span class="g" style="color:#f5a623">★</span> ボーナス＋全部入り', say: "★は判定ひろいよ〜" }
+];
+
+function resize() {
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var w = stage.clientWidth, h = stage.clientHeight;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  canvas.style.width = w + "px";
+  canvas.style.height = h + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  var lanesW = Math.min(560, w * 0.96);
+  geo = {
+    w: w, h: h,
+    x0: (w - lanesW) / 2,
+    laneW: lanesW / 4,
+    hitY: h * HIT_RATIO,
+    radius: Math.max(24, Math.min(36, lanesW / 4 * 0.34)),
+    vpX: w / 2,          /* 消失点: ノーツはここら辺から生まれて手前に迫る */
+    vpY: h * 0.37
+  };
+}
+window.addEventListener("resize", resize);
+resize();
+
+function laneCenterX(lane) { return geo.x0 + geo.laneW * (lane + 0.5); }
+function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+/* 遠近: p=0 が奥（消失点付近）、p=1 が手前（ターゲット）。
+   位置は後半ほど速く迫り、大きさも後半でぐっと育つ。 */
+function depthT(p) { return Math.pow(clamp01(p), 1.35); }
+function laneXAt(lane, t) {
+  var topX = geo.vpX + (lane - 1.5) * geo.laneW * 0.17;
+  var bottomX = geo.x0 + geo.laneW * (lane + 0.5);
+  return topX + (bottomX - topX) * t;
+}
+function posFor(lane, p) {
+  var t = depthT(p);
+  return {
+    x: laneXAt(lane, t),
+    y: geo.vpY + (geo.hitY - geo.vpY) * t,
+    scale: 0.30 + 0.70 * Math.pow(clamp01(p), 1.45),
+    t: t
+  };
+}
+function songTime() { return AC ? AC.currentTime - startAt : -99; }
+
+function resetStats() {
+  score = 0; combo = 0; maxCombo = 0;
+  counts = { perfect: 0, great: 0, good: 0, miss: 0 };
+  gauge = 30; feverUntilBeat = -1; lastBeat = -99; missSpeechAt = -99;
+  shapeHits = { tap: 0, hold: 0, slide: 0, star: 0 };
+  shapeTotals = { tap: 0, hold: 0, slide: 0, star: 0 };
+  chart.forEach(function (n) { shapeTotals[n.type]++; });
+  shapeLevel = 0; maxShapeLevel = 0; lastSection = -1;
+  particles = [];
+  updateHud();
+  updateShapeBadge(false);
+  judgmentEl.textContent = ""; comboEl.textContent = "";
+  stage.classList.remove("fever");
+  progressFill.style.width = "0%";
+}
+function updateHud() {
+  scoreEl.textContent = String(Math.floor(score)).padStart(7, "0");
+  gaugeFill.style.width = Math.max(0, Math.min(100, gauge)) + "%";
+}
+function say(text) { speechEl.textContent = text; }
+
+var bannerTimer = null;
+function showBanner(html) {
+  bannerEl.innerHTML = html;
+  bannerEl.classList.add("show");
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(function () { bannerEl.classList.remove("show"); }, 1900);
+}
+
+function levelForCombo(c) {
+  var lv = 0;
+  SHAPE_LEVELS.forEach(function (s, i) { if (c >= s.combo) lv = i; });
+  return lv;
+}
+function updateShapeBadge(announce) {
+  var lv = levelForCombo(combo);
+  if (lv > shapeLevel && announce) {
+    say("SHAPE UP! " + SHAPE_LEVELS[lv].glyph + " " + SHAPE_LEVELS[lv].name + "になった");
+    sfxShapeUp();
+    var badge = document.getElementById("shapeBadge");
+    if (badge.animate && !reducedMotion) {
+      badge.animate(
+        [{ transform: "translateX(-50%) scale(1.35) rotate(-3deg)" },
+         { transform: "translateX(-50%) scale(1) rotate(0deg)" }],
+        { duration: 340, easing: "cubic-bezier(.2,1.6,.4,1)" }
+      );
+    }
+  }
+  shapeLevel = lv;
+  maxShapeLevel = Math.max(maxShapeLevel, lv);
+  document.getElementById("shapeGlyph").textContent = SHAPE_LEVELS[lv].glyph;
+  document.getElementById("shapeLv").textContent = "SHAPE Lv." + (lv + 1);
+  var next = SHAPE_LEVELS[lv + 1];
+  document.getElementById("shapeNext").textContent =
+    next ? ("あと" + (next.combo - combo) + "コンボで " + next.glyph) : "さいしゅうけいたい ★";
+}
+
+function startGame() {
+  initAudio();
+  if (AC.state === "suspended") AC.resume();
+  stopAllSources();
+  approach = difficulty === "easy" ? 2.4 : 2.15;
+  chart = buildChart(difficulty);
+  chart.forEach(function (n) {
+    n.time = n.beat * BEAT;
+    n.endTime = n.time + n.durBeats * BEAT;
+    n.judged = false; n.holding = false; n.headKind = null; n.tickAt = 0;
+  });
+  resetStats();
+  resize();
+  document.getElementById("titleOverlay").classList.remove("show");
+  document.getElementById("pauseOverlay").classList.remove("show");
+  document.getElementById("resultOverlay").classList.remove("show");
+  document.getElementById("chipDiff").textContent = difficulty === "easy" ? "かんたん" : "ふつう";
+  document.getElementById("chipCount").textContent = chart.length;
+  say("いくよ〜…");
+  state = "playing";
+  startAt = AC.currentTime + 4 * BEAT + 0.08;
+  scheduleSong(startAt);
+}
+
+/* ---------------- judgment ---------------- */
+function winFor(note) {
+  var base = note.type === "star" ? STAR_WIN : WIN;
+  var mul = difficulty === "easy" ? 1.3 : 1;
+  return { perfect: base.perfect * mul, great: base.great * mul, good: base.good * mul };
+}
+function showJudgment(kind, label) {
+  judgmentEl.textContent = label || kind.toUpperCase();
+  judgmentEl.className = "judgment " + kind;
+  if (judgmentEl.animate && !reducedMotion) {
+    judgmentEl.animate(
+      [{ transform: "scale(1.45) rotate(-2deg)" }, { transform: "scale(1) rotate(0deg)" }],
+      { duration: 170, easing: "ease-out" }
+    );
+  }
+  comboEl.innerHTML = combo >= 2 ? combo + " <small>COMBO</small>" : "";
+}
+function spawnParticles(lane, color) {
+  var cx = laneCenterX(lane), cy = geo.hitY;
+  for (var i = 0; i < 9; i++) {
+    var angle = (i / 9) * Math.PI * 2 + Math.random() * 0.5;
+    var speed = 130 + Math.random() * 150;
+    particles.push({
+      x: cx, y: cy,
+      vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 90,
+      life: 0, ttl: 0.42 + Math.random() * 0.18,
+      color: color || LANE_COLORS[lane],
+      size: 6 + Math.random() * 6,
+      rot: Math.random() * Math.PI
+    });
+  }
+}
+var COMBO_LINES = { 10: "いいかんじ〜", 25: "その調子、その調子", 45: "すごいじゃん…！", 70: "ねむ気、とんだ" };
+
+function addScore(base) {
+  var fever = stage.classList.contains("fever");
+  score += (base + Math.min(combo, 50) * 10) * (fever ? 2 : 1);
+}
+function addGauge(kind) {
+  if (stage.classList.contains("fever")) return;
+  gauge += kind === "perfect" ? 2.6 : kind === "great" ? 1.8 : 1.0;
+  if (gauge >= 100) {
+    gauge = 100;
+    feverUntilBeat = songTime() / BEAT + 8;
+    stage.classList.add("fever");
+    say("SHAPE UP TIMEだよ〜！");
+    sfxShapeUp();
+  }
+}
+
+function judgeHit(note, kind) {
+  counts[kind]++;
+  combo++; maxCombo = Math.max(maxCombo, combo);
+  var base = { perfect: 1000, great: 700, good: 400 }[kind];
+  if (note.type === "star") base = Math.round(base * 1.5);   // ★ボーナス
+  if (note.type === "slide") base += 200;                    // ▲追跡ボーナス
+  addScore(base);
+  addGauge(kind);
+  showJudgment(kind);
+  spawnParticles(note.lane, note.type === "star" ? "#ffd166" : null);
+  sfxHit(note.lane, kind === "perfect");
+  if (COMBO_LINES[combo]) say(COMBO_LINES[combo]);
+  updateShapeBadge(true);
+  updateHud();
+}
+function judgeMiss(note, beatNow, label) {
+  note.judged = true;
+  note.holding = false;
+  counts.miss++;
+  combo = 0;
+  if (!stage.classList.contains("fever")) gauge = Math.max(0, gauge - 5);
+  showJudgment("miss", label || "MISS");
+  sfxMiss();
+  if (beatNow - missSpeechAt > 8) {
+    say(note.type === "hold" ? "■は、はなさないで…" :
+        note.type === "slide" ? "▲は移動先で叩くよ" : "あ…");
+    missSpeechAt = beatNow;
+  }
+  updateShapeBadge(false);
+  updateHud();
+}
+function completeHold(note) {
+  note.judged = true;
+  note.holding = false;
+  shapeHits.hold++;
+  addScore(500);
+  showJudgment("hold", "HOLD OK!");
+  spawnParticles(note.lane);
+  sfxHit(note.lane, true);
+  updateHud();
+}
+function failHold(note, beatNow) {
+  /* 頭の判定を取り消してミスに変える */
+  if (note.headKind) counts[note.headKind]--;
+  judgeMiss(note, beatNow, "はなすのが早い!");
+}
+
+/* ---------------- input ---------------- */
+var keyDown = [false, false, false, false];
+var pointerLanes = {}; // pointerId -> lane
+function lanePressed(lane) {
+  if (keyDown[lane]) return true;
+  for (var id in pointerLanes) if (pointerLanes[id] === lane) return true;
+  return false;
+}
+function pressEdge(lane) {
+  if (state !== "playing" || !AC) return;
+  var now = songTime();
+  if (now < -0.2) return;
+  var best = null, bestAbs = Infinity;
+  for (var i = 0; i < chart.length; i++) {
+    var n = chart[i];
+    if (n.judged || n.holding || n.lane !== lane) continue;
+    var diff = Math.abs(n.time - now);
+    if (diff < bestAbs) { bestAbs = diff; best = n; }
+    if (n.time - now > 0.3) break;
+  }
+  if (!best) return;
+  var win = winFor(best);
+  if (bestAbs > win.good) return; // 空打ちはノーペナルティ
+  var kind = bestAbs <= win.perfect ? "perfect" : bestAbs <= win.great ? "great" : "good";
+  if (best.type === "hold") {
+    best.holding = true;
+    best.headKind = kind;
+    best.tickAt = now;
+    judgeHit(best, kind);
+    showJudgment(kind, kind.toUpperCase() + " …");
+  } else {
+    best.judged = true;
+    shapeHits[best.type]++;
+    judgeHit(best, kind);
+  }
+}
+function releaseEdge(lane) {
+  if (state !== "playing" || lanePressed(lane)) return;
+  var now = songTime();
+  chart.forEach(function (n) {
+    if (n.holding && n.lane === lane && now < n.endTime - 0.12) {
+      failHold(n, now / BEAT);
+    }
+  });
+}
+function laneFromClientX(clientX) {
+  var rect = stage.getBoundingClientRect();
+  var x = clientX - rect.left;
+  var lane = Math.floor((x - geo.x0) / geo.laneW);
+  return (lane >= 0 && lane <= 3) ? lane : -1;
+}
+canvas.addEventListener("pointerdown", function (e) {
+  e.preventDefault();
+  var lane = laneFromClientX(e.clientX);
+  if (lane < 0) return;
+  pointerLanes[e.pointerId] = lane;
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  pressEdge(lane);
+});
+function pointerEnd(e) {
+  var lane = pointerLanes[e.pointerId];
+  if (lane == null) return;
+  delete pointerLanes[e.pointerId];
+  releaseEdge(lane);
+}
+canvas.addEventListener("pointerup", pointerEnd);
+canvas.addEventListener("pointercancel", pointerEnd);
+stage.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+var KEYMAP = { d: 0, f: 1, j: 2, k: 3, arrowleft: 0, arrowdown: 1, arrowup: 2, arrowright: 3 };
+var KEY_LABELS = ["D", "F", "J", "K"];
+document.addEventListener("keydown", function (e) {
+  var key = e.key.toLowerCase();
+  if (key in KEYMAP) {
+    if (e.repeat) return;
+    e.preventDefault();
+    keyDown[KEYMAP[key]] = true;
+    pressEdge(KEYMAP[key]);
+  } else if (key === "p" || key === "escape") {
+    if (state === "playing") pauseGame();
+    else if (state === "paused") resumeGame();
+  } else if (key === "m") {
+    toggleMute();
+  } else if ((key === " " || key === "enter") && state === "title") {
+    if (document.activeElement.tagName !== "BUTTON") { e.preventDefault(); startGame(); }
+  }
+});
+document.addEventListener("keyup", function (e) {
+  var key = e.key.toLowerCase();
+  if (key in KEYMAP) {
+    keyDown[KEYMAP[key]] = false;
+    releaseEdge(KEYMAP[key]);
+  }
+});
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden && state === "playing") pauseGame();
+});
+
+/* ---------------- update ---------------- */
+function update() {
+  var now = songTime();
+  var beatNow = now / BEAT;
+
+  if (now < 0) {
+    var c = Math.ceil(-now / BEAT);
+    countdownEl.textContent = c >= 1 ? String(c) : "";
+    countdownEl.classList.add("show");
+  } else {
+    countdownEl.classList.remove("show");
+  }
+
+  var b = Math.floor(beatNow);
+  if (b !== lastBeat && now >= -4 * BEAT) {
+    lastBeat = b;
+    var mascot = document.querySelector(".mascot");
+    if (mascot && mascot.animate && !reducedMotion) {
+      mascot.animate(
+        [{ transform: "translateY(0) scale(1,1)" },
+         { transform: "translateY(-7px) scale(.97,1.04)", offset: 0.35 },
+         { transform: "translateY(0) scale(1.03,.96)", offset: 0.7 },
+         { transform: "translateY(0) scale(1,1)" }],
+        { duration: BEAT * 1000, easing: "ease-in-out" }
+      );
+    }
+  }
+
+  /* 形の解禁バナー */
+  SECTIONS.forEach(function (sec, i) {
+    if (beatNow >= sec.beat && lastSection < i) {
+      lastSection = i;
+      showBanner(sec.html);
+      say(sec.say);
+    }
+  });
+
+  if (stage.classList.contains("fever")) {
+    gauge = Math.max(0, (feverUntilBeat - beatNow) / 8 * 100);
+    if (beatNow >= feverUntilBeat) { stage.classList.remove("fever"); gauge = 25; say("ふぅ…"); }
+    updateHud();
+  }
+
+  for (var i = 0; i < chart.length; i++) {
+    var n = chart[i];
+    if (n.judged) continue;
+    if (n.holding) {
+      if (now >= n.endTime) { completeHold(n); continue; }
+      if (now - n.tickAt >= 0.1) {           // 長押し中は少しずつ加点
+        n.tickAt = now;
+        score += 30 * (stage.classList.contains("fever") ? 2 : 1);
+        if (Math.random() < 0.6) spawnParticles(n.lane);
+        updateHud();
+      }
+      continue;
+    }
+    if (now - n.time > winFor(n).good) judgeMiss(n, beatNow);
+  }
+
+  progressFill.style.width = Math.max(0, Math.min(100, beatNow / END_BEATS * 100)) + "%";
+  if (beatNow >= END_BEATS) finishGame();
+}
+
+/* ---------------- rendering ---------------- */
+var bgShapes = [];
+(function makeBgShapes() {
+  var types = ["tap", "hold", "slide", "star"];
+  var seed = 7;
+  function rand() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+  for (var i = 0; i < 16; i++) {
+    bgShapes.push({
+      x: rand(), y: rand() * 0.85,
+      r: 14 + rand() * 34,
+      type: types[i % 4], next: types[(i + 1) % 4],
+      phase: rand() * Math.PI * 2,
+      color: LANE_COLORS[i % 4]
+    });
+  }
+})();
+
+function drawBackground(t) {
+  bgShapes.forEach(function (s) {
+    var morph = reducedMotion ? 1 : 0.5 + 0.5 * Math.sin(t * 0.7 + s.phase);
+    var rot = reducedMotion ? 0 : t * 0.15 + s.phase;
+    ctx.globalAlpha = 0.13;
+    /* 次の形へモーフィングし続ける背景（テーマの常時表示） */
+    var from = SHAPES[s.type], to = SHAPES[s.next];
+    var cos = Math.cos(rot), sin = Math.sin(rot);
+    ctx.beginPath();
+    for (var i = 0; i < SHAPE_PTS; i++) {
+      var x = from[i][0] + (to[i][0] - from[i][0]) * morph;
+      var y = from[i][1] + (to[i][1] - from[i][1]) * morph;
+      var rx = (x * cos - y * sin) * s.r + s.x * geo.w;
+      var ry = (x * sin + y * cos) * s.r + s.y * geo.h;
+      if (i === 0) ctx.moveTo(rx, ry); else ctx.lineTo(rx, ry);
+    }
+    ctx.closePath();
+    ctx.fillStyle = s.color;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+}
+
+/* 奥から手前へ広がるリングで「近づいてくる」奥行きを出す */
+function drawTunnel(phase) {
+  var glow = ctx.createRadialGradient(geo.vpX, geo.vpY, 0, geo.vpX, geo.vpY, 150);
+  glow.addColorStop(0, "rgba(255,158,194,0.30)");
+  glow.addColorStop(1, "rgba(255,158,194,0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.ellipse(geo.vpX, geo.vpY, 150, 105, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (reducedMotion) return;
+  for (var i = 0; i < 4; i++) {
+    var t = ((phase + i / 4) % 1 + 1) % 1;
+    if (t < 0.02) continue;
+    var alpha = (1 - t) * 0.14;
+    ctx.strokeStyle = i % 2 ? "rgba(255,143,181," + alpha + ")" : "rgba(183,156,255," + alpha + ")";
+    ctx.lineWidth = 1.5 + t * 5;
+    ctx.beginPath();
+    ctx.ellipse(geo.vpX, geo.vpY, 44 + t * geo.w * 0.58, 30 + t * geo.h * 0.54, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+function drawLanes(beatNow) {
+  /* ターゲット下のステージの光 */
+  var stageGlow = ctx.createRadialGradient(geo.w / 2, geo.hitY + 26, 0, geo.w / 2, geo.hitY + 26, geo.laneW * 2.6);
+  stageGlow.addColorStop(0, "rgba(255,143,181,0.22)");
+  stageGlow.addColorStop(1, "rgba(255,143,181,0)");
+  ctx.fillStyle = stageGlow;
+  ctx.beginPath();
+  ctx.ellipse(geo.w / 2, geo.hitY + 26, geo.laneW * 2.6, 52, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  /* 遠近の台形レーン: 奥は細く、手前は広い */
+  for (var lane = 0; lane < 4; lane++) {
+    var pressed = lanePressed(lane);
+    var topCx = laneXAt(lane, 0), botCx = laneCenterX(lane);
+    var topHalf = geo.laneW * 0.085, botHalf = geo.laneW / 2;
+    var topY = geo.vpY - 8;
+    var grad = ctx.createLinearGradient(0, topY, 0, geo.h);
+    grad.addColorStop(0, hexA(LANE_COLORS[lane], 0.03));
+    grad.addColorStop(1, hexA(LANE_COLORS[lane], pressed ? 0.42 : (lane % 2 ? 0.13 : 0.09)));
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(topCx - topHalf, topY);
+    ctx.lineTo(topCx + topHalf, topY);
+    ctx.lineTo(botCx + botHalf, geo.h);
+    ctx.lineTo(botCx - botHalf, geo.h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.13)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(topCx - topHalf, topY);
+    ctx.lineTo(botCx - botHalf, geo.h);
+    if (lane === 3) { ctx.moveTo(topCx + topHalf, topY); ctx.lineTo(botCx + botHalf, geo.h); }
+    ctx.stroke();
+  }
+  /* 判定ライン（丸いカプセル） */
+  var fever = stage.classList.contains("fever");
+  ctx.save();
+  ctx.shadowColor = fever ? "#ffd166" : "#ff8fb5";
+  ctx.shadowBlur = 16;
+  ctx.fillStyle = fever ? "#ffd166" : "rgba(255,255,255,0.92)";
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(geo.x0 - 8, geo.hitY - 3, geo.laneW * 4 + 16, 6, 3);
+  else ctx.rect(geo.x0 - 8, geo.hitY - 3, geo.laneW * 4 + 16, 6);
+  ctx.fill();
+  ctx.restore();
+}
+function hexA(hex, alpha) {
+  var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+  return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
+}
+
+/* レセプターは「次に来るノーツの形」に変形して、叩き方を予告する */
+var receptorState = [0, 1, 2, 3].map(function () {
+  return { type: "tap", from: "tap", morph: 1 };
+});
+function drawReceptors(now, beatNow) {
+  var beatPhase = beatNow - Math.floor(beatNow);
+  var pulse = (state === "playing" && !reducedMotion) ? 1 + 0.07 * Math.exp(-beatPhase * 5) : 1;
+  for (var lane = 0; lane < 4; lane++) {
+    var nextType = "tap";
+    if (state === "playing" || state === "paused") {
+      for (var i = 0; i < chart.length; i++) {
+        var n = chart[i];
+        if (!n.judged && n.lane === lane && n.time >= now - 0.25) { nextType = n.type; break; }
+      }
+    }
+    var rs = receptorState[lane];
+    if (rs.type !== nextType) { rs.from = rs.type; rs.type = nextType; rs.morph = 0; }
+    rs.morph = Math.min(1, rs.morph + 0.06);
+    var pressed = lanePressed(lane);
+    var cx = laneCenterX(lane);
+    var r = (geo.radius + 6) * pulse * (pressed ? 1.1 : 1);
+    /* rs.from → rs.type のモーフィング（●経由ではなく直接補間） */
+    var from = SHAPES[rs.from], to = SHAPES[rs.type];
+    ctx.beginPath();
+    for (var j = 0; j < SHAPE_PTS; j++) {
+      var x = from[j][0] + (to[j][0] - from[j][0]) * rs.morph;
+      var y = from[j][1] + (to[j][1] - from[j][1]) * rs.morph;
+      var px = x * r + cx, py = y * r + geo.hitY;
+      if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.save();
+    ctx.shadowColor = LANE_COLORS[lane];
+    ctx.shadowBlur = pressed ? 26 : 10;
+    ctx.fillStyle = pressed ? LANE_COLORS[lane] : "rgba(26,13,42,0.55)";
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = LANE_COLORS[lane];
+    ctx.lineWidth = 4.5;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    drawShape(cx, geo.hitY, r * 0.34, rs.type, 1, 0, pressed ? "#ffffff" : hexA(LANE_COLORS[lane], 0.85), null);
+    if (!window.matchMedia("(pointer: coarse)").matches) {
+      ctx.fillStyle = "rgba(255,255,255,0.85)";
+      ctx.font = "800 14px 'Baloo 2', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(KEY_LABELS[lane], cx, geo.hitY + geo.radius + 34);
+    }
+  }
+}
+
+function noteDrawPos(n, now) {
+  /* 戻り値: {x, y, morph, rot, scale, dt, p}。
+     p は接近の進み具合（0=奥で小さい … 1=手前でターゲットと重なる）。 */
+  var dt = n.time - now;
+  var p = n.holding ? 1 : clamp01(1 - dt / approach);
+  var morph = smoothstep(0.06, 0.42, p);   // 奥で小さいうちに形が決まる
+  var laneFloat = n.lane;
+  var rot = 0;
+  if (n.type === "slide" && n.originLane >= 0) {
+    /* ▲は隣のターゲット側から迫りながら横へ滑り、判定0.65秒前に定位置へ */
+    var slideStart = difficulty === "easy" ? 1.55 : 1.35;
+    var slideEnd = difficulty === "easy" ? 0.8 : 0.65;
+    var t = easeInOut(clamp01((slideStart - dt) / (slideStart - slideEnd)));
+    laneFloat = n.originLane + (n.lane - n.originLane) * t;
+    rot = n.dir * 0.38 * Math.sin(t * Math.PI) + n.dir * 0.18 * (1 - t);
+  }
+  if (n.type === "star" && !reducedMotion) rot = Math.sin(now * 6 + n.beat) * 0.14;
+  var pos = posFor(laneFloat, p);
+  if (n.holding) { pos.x = laneCenterX(n.lane); pos.y = geo.hitY; pos.scale = 1; }
+  return { x: pos.x, y: pos.y, morph: morph, rot: rot, scale: pos.scale, dt: dt, p: p };
+}
+
+function drawNotes(now) {
+  var fever = stage.classList.contains("fever");
+  /* 奥のノーツから描く（手前の大きいノーツが上に重なる） */
+  var visible = chart.filter(function (n) {
+    if (n.judged) return false;
+    var dt = n.time - now;
+    return n.holding || (dt <= approach && dt >= -0.25);
+  }).sort(function (a, b) { return (b.time - now) - (a.time - now); });
+
+  visible.forEach(function (n) {
+    var pos = noteDrawPos(n, now);
+    ctx.save();
+    ctx.globalAlpha = n.holding ? 1 : smoothstep(0, 0.10, pos.p);
+
+    /* ■ 長押しのしっぽ（奥へ細くなるリボン） */
+    if (n.type === "hold") {
+      var tailP = clamp01(1 - (n.endTime - now) / approach);
+      var tail = posFor(n.lane, tailP);
+      var headW = geo.radius * 0.95 * pos.scale;
+      var tailW = geo.radius * 0.95 * tail.scale;
+      var dx = pos.x - tail.x, dy = pos.y - tail.y;
+      var len = Math.hypot(dx, dy) || 1;
+      var px = -dy / len, py = dx / len;
+      var ribbon = ctx.createLinearGradient(tail.x, tail.y, pos.x, pos.y);
+      ribbon.addColorStop(0, hexA(LANE_COLORS[n.lane], 0.16));
+      ribbon.addColorStop(1, hexA(LANE_COLORS[n.lane], n.holding ? 0.78 : 0.52));
+      ctx.fillStyle = ribbon;
+      ctx.beginPath();
+      ctx.moveTo(tail.x + px * tailW / 2, tail.y + py * tailW / 2);
+      ctx.lineTo(pos.x + px * headW / 2, pos.y + py * headW / 2);
+      ctx.lineTo(pos.x - px * headW / 2, pos.y - py * headW / 2);
+      ctx.lineTo(tail.x - px * tailW / 2, tail.y - py * tailW / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.5)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 7]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      /* しっぽの終わりにも■（奥なので小さい） */
+      if (tailP > 0.03) {
+        drawShape(tail.x, tail.y, geo.radius * tail.scale * 0.85, "hold", 1, 0,
+                  LANE_COLORS[n.lane], "#2a153f", Math.max(2, 3.5 * tail.scale));
+      }
+    }
+
+    /* ▲ 移動先へのガイド */
+    if (n.type === "slide" && n.originLane >= 0 && pos.dt > 0.55) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255,255,255,0.38)";
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.setLineDash([1, 9]);
+      ctx.beginPath();
+      ctx.moveTo(pos.x, pos.y);
+      ctx.lineTo(laneCenterX(n.lane), geo.hitY);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    var fill = n.type === "star" ? "#ffd166" : LANE_COLORS[n.lane];
+    var r = geo.radius * pos.scale * (n.type === "star" ? 1.12 : 1);
+    ctx.save();
+    ctx.shadowColor = fever ? "#ffd166" : "rgba(10,4,24,0.45)";
+    ctx.shadowBlur = (fever ? 22 : 14) * pos.scale;
+    ctx.shadowOffsetY = 6 * pos.scale;
+    drawShape(pos.x, pos.y, r, n.type, pos.morph, pos.rot, fill,
+              fever ? "#ffffff" : "#2a153f", Math.max(2.5, 4 * pos.scale));
+    ctx.restore();
+    /* 内側の白い同形（変形が読み取りやすいように） */
+    drawShape(pos.x, pos.y, r * 0.42, n.type, pos.morph, pos.rot, "rgba(255,255,255,0.92)", null);
+    if (n.holding) {
+      drawShape(pos.x, pos.y, r * 1.18, "hold", 1, 0, null, "#ffffff", 3);
+    }
+    ctx.restore();
+  });
+}
+
+function drawParticles(dtSec) {
+  particles = particles.filter(function (p) { return p.life < p.ttl; });
+  particles.forEach(function (p) {
+    p.life += dtSec;
+    p.x += p.vx * dtSec;
+    p.y += p.vy * dtSec;
+    p.vy += 420 * dtSec;
+    p.rot += dtSec * 6;
+    var a = Math.max(0, 1 - p.life / p.ttl);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
+var lastFrameMs = 0;
+function frame(ms) {
+  requestAnimationFrame(frame);
+  var dtSec = Math.min(0.05, (ms - lastFrameMs) / 1000 || 0.016);
+  lastFrameMs = ms;
+  if (state === "playing") update();
+  var now = (state === "playing" || state === "paused" || state === "finished") ? songTime() : -99;
+  var beatNow = now / BEAT;
+  ctx.clearRect(0, 0, geo.w, geo.h);
+  drawBackground(ms / 1000);
+  var tunnelPhase = (state === "title") ? (ms / 1000) / (BEAT * 4) : beatNow / 4;
+  drawTunnel(tunnelPhase);
+  drawLanes(beatNow);
+  if (state === "playing" || state === "paused") drawNotes(now);
+  drawReceptors(now, beatNow);
+  drawParticles(state === "paused" ? 0 : dtSec);
+}
+requestAnimationFrame(frame);
+
+/* ---------------- finish / pause / title ---------------- */
+function finishGame() {
+  state = "finished";
+  countdownEl.classList.remove("show");
+  bannerEl.classList.remove("show");
+  stage.classList.remove("fever");
+  var total = chart.length || 1;
+  var acc = (counts.perfect + counts.great * 0.7 + counts.good * 0.4) / total * 100;
+  var rank = acc >= 95 ? "S" : acc >= 85 ? "A" : acc >= 70 ? "B" : "C";
+  var rankEl = document.getElementById("rank");
+  rankEl.textContent = rank;
+  rankEl.className = "rank " + rank.toLowerCase();
+  document.getElementById("resultScore").textContent = String(Math.floor(score)).padStart(7, "0");
+  document.getElementById("resultComment").textContent =
+    rank === "S" ? "すみれ、びっくりして目が覚めた…！" :
+    rank === "A" ? "形の読み分け、ばっちりだったよ〜" :
+    rank === "B" ? "いい感じ。▲の移動先、見えてきた？" :
+                   "おつかれさま…プリン食べよ";
+  var reached = SHAPE_LEVELS[maxShapeLevel];
+  document.getElementById("resultShape").innerHTML =
+    '到達した形 <span class="glyph">' + reached.glyph + "</span> " +
+    reached.name + "（SHAPE Lv." + (maxShapeLevel + 1) + "）";
+  document.getElementById("stPerfect").textContent = counts.perfect;
+  document.getElementById("stGreat").textContent = counts.great;
+  document.getElementById("stGood").textContent = counts.good;
+  document.getElementById("stMiss").textContent = counts.miss;
+  document.getElementById("stCombo").textContent = maxCombo;
+  document.getElementById("stAcc").textContent = acc.toFixed(1) + "%";
+  var typeColors = { tap: "#ff8fb5", hold: "#2bb3a3", slide: "#f5a623", star: "#f5a623" };
+  document.getElementById("shapeStats").innerHTML =
+    ["tap", "hold", "slide", "star"].map(function (type) {
+      return '<div class="stat"><div class="glyph" style="color:' + typeColors[type] + '">' +
+        TYPE_GLYPH[type] + '</div><div class="v">' +
+        shapeHits[type] + "/" + shapeTotals[type] + "</div></div>";
+    }).join("");
+  say(rank === "S" || rank === "A" ? "やったね〜♪" : "おつかれさま〜");
+  setTimeout(function () {
+    if (state === "finished") document.getElementById("resultOverlay").classList.add("show");
+  }, 500);
+}
+function pauseGame() {
+  if (state !== "playing" || !AC) return;
+  state = "paused";
+  AC.suspend();
+  document.getElementById("pauseOverlay").classList.add("show");
+}
+function resumeGame() {
+  if (state !== "paused") return;
+  document.getElementById("pauseOverlay").classList.remove("show");
+  state = "playing";
+  AC.resume();
+}
+function toTitle() {
+  stopAllSources();
+  if (AC && AC.state === "suspended") AC.resume();
+  state = "title";
+  countdownEl.classList.remove("show");
+  bannerEl.classList.remove("show");
+  stage.classList.remove("fever");
+  document.getElementById("pauseOverlay").classList.remove("show");
+  document.getElementById("resultOverlay").classList.remove("show");
+  document.getElementById("titleOverlay").classList.add("show");
+  say("ねむいけど、かたち変えるよ…");
+  resetStats();
+}
+
+function toggleMute() {
+  muted = !muted;
+  if (master) master.gain.value = muted ? 0 : 0.9;
+  var btn = document.getElementById("muteBtn");
+  btn.textContent = muted ? "✕" : "♪";
+  btn.setAttribute("aria-label", muted ? "音を出す" : "音を消す");
+}
+document.getElementById("muteBtn").addEventListener("click", function () { initAudio(); toggleMute(); });
+document.getElementById("pauseBtn").addEventListener("click", function () {
+  if (state === "playing") pauseGame();
+  else if (state === "paused") resumeGame();
+});
+document.getElementById("startBtn").addEventListener("click", startGame);
+document.getElementById("resumeBtn").addEventListener("click", resumeGame);
+document.getElementById("restartBtn").addEventListener("click", startGame);
+document.getElementById("retryBtn").addEventListener("click", startGame);
+document.getElementById("quitBtn").addEventListener("click", toTitle);
+document.getElementById("toTitleBtn").addEventListener("click", toTitle);
+
+var diffSeg = document.getElementById("diffSeg");
+diffSeg.addEventListener("click", function (e) {
+  var btn = e.target.closest("button");
+  if (!btn) return;
+  Array.prototype.forEach.call(diffSeg.querySelectorAll("button"), function (b) {
+    b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+  });
+  difficulty = btn.getAttribute("data-diff");
+});
+
+document.getElementById("chipCount").textContent = buildChart(difficulty).length;
+resetStats();
+</script>
+</body>
+</html>
