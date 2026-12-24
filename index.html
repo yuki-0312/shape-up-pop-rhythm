@@ -2169,7 +2169,7 @@ const transitions={
  clear:[[784,0,.11],[988,.058,.09],[1175,.116,.076],[1568,.172,.058]],
  fail:[[659,0,.069],[494,.085,.064]]
 };
-let pauseBus=null,pauseTimer=0;
+let pauseBus=null,pauseTimer=0,pauseNoiseBuf=null;
 const splash=$('sceneFx');
 let clearSplash;
 function pageEffect(name){
@@ -2222,8 +2222,33 @@ function switchSound(name){
     if(bus.state!=='running')bus.resume().catch(()=>{});
    }catch{return}
  }
- const dest=bus===AC?sfxGain:bus.destination,t=bus.currentTime+.003;
- for(const [pitch,offset,amplitude] of transitions[name]){
+  const dest=bus===AC?sfxGain:bus.destination,t=bus.currentTime+.003;
+  // 画面遷移のフィルタースイープ。入るとき上昇、戻るとき下降、約180ms。
+  // 判定SEより小さく、旋律の下に薄く敷く。曲開始(enter)でも180msで終わり、
+  // カウントインと曲の頭（0.6秒以上先）には重ならない。
+  const sweepDir={enter:1,open:1,resume:1,clear:1,back:-1,pause:-1,fail:-1}[name];
+  if(sweepDir){
+   try{
+    let buf=bus===AC?noiseBuf:pauseNoiseBuf;
+    if(!buf){
+     buf=bus.createBuffer(1,Math.ceil(bus.sampleRate*.25),bus.sampleRate);
+     const d=buf.getChannelData(0);
+     for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+     if(bus!==AC)pauseNoiseBuf=buf;
+    }
+    const srcNode=bus.createBufferSource();srcNode.buffer=buf;srcNode.loop=true;
+    const bp=bus.createBiquadFilter();bp.type='bandpass';bp.Q.value=1.1;
+    bp.frequency.setValueAtTime(sweepDir>0?480:2400,t);
+    bp.frequency.exponentialRampToValueAtTime(sweepDir>0?2400:480,t+.18);
+    const sg=bus.createGain();
+    sg.gain.setValueAtTime(.0001,t);
+    sg.gain.exponentialRampToValueAtTime(.04,t+.035);
+    sg.gain.exponentialRampToValueAtTime(.0001,t+.18);
+    srcNode.connect(bp);bp.connect(sg);sg.connect(dest);
+    srcNode.start(t);srcNode.stop(t+.2);
+   }catch(e){}
+  }
+  for(const [pitch,offset,amplitude] of transitions[name]){
   const start=t+offset;
   for(const partial of [1,2.01]){
    const o=bus.createOscillator(),g=bus.createGain(),f=pitch*partial;
@@ -2306,7 +2331,70 @@ function wakeMenu(){
    else syncTheme();
  }catch{refreshSound()}
 }
+/* UIタップ音。短い三角波 760Hz→1240Hz、約45ms、控えめな音量。
+   プレイ中は鳴らさず判定SEに任せる。遷移・選択音を持つボタンはそちらだけを鳴らし、
+   pointerdownで鳴らしたボタンはclickで二重に鳴らさない（キーボード操作のclickだけ拾う）。 */
+const UI_TAP_EXCLUDE='#startBtn,#retryBtn,#restartBtn,#resumeBtn,#quitBtn,#toTitleBtn,'+
+ '#practice,#openTiming,#showPose,#pickAct,#castBack,#drillExit,#pauseBtn,#beatPad,'+
+ '#tapTest,#testAgain,#setMeasured,.trackRow button,form[method="dialog"] button';
+let lastUiTapEl=null,lastUiTapAt=0;
+function uiTapSound(){
+ if(muted||document.hidden||state==='playing')return;
+ let bus=AC;
+ if(state==='paused'){
+  // ポーズ中は本編の時計を止めたまま、短い音だけ別バスで鳴らす。
+  try{
+   const C=window.AudioContext||window.webkitAudioContext;
+   pauseBus??=new C({latencyHint:'interactive'});
+   bus=pauseBus;clearTimeout(pauseTimer);
+   pauseTimer=setTimeout(()=>bus.suspend().catch(()=>{}),330);
+   if(bus.state!=='running')bus.resume().catch(()=>{});
+  }catch(e){return}
+ }
+ if(!bus)return;
+ const t=bus.currentTime+.002;
+ const o=bus.createOscillator(),g=bus.createGain();
+ o.type='triangle';
+ o.frequency.setValueAtTime(760,t);
+ o.frequency.exponentialRampToValueAtTime(1240,t+.045);
+ g.gain.setValueAtTime(.0001,t);
+ g.gain.exponentialRampToValueAtTime(.055,t+.004);
+ g.gain.exponentialRampToValueAtTime(.0001,t+.05);
+ o.connect(g);g.connect(bus===AC?sfxGain:bus.destination);
+ o.start(t);o.stop(t+.06);
+}
+function uiTapTarget(e){
+ const el=e.target.closest?.('button,input[type="range"]');
+ if(!el||el.disabled||el.matches(UI_TAP_EXCLUDE))return null;
+ return el;
+}
+function installUiSounds(){
+ document.addEventListener('pointerdown',e=>{
+  // 最初のpointerdownでAudioContextを解除する。ポーズ中は本編の時計を
+  // 進めてしまうので解除せず、音量ボタン等は各自のclick処理に任せる。
+  if(state==='title'||state==='finished'){
+   if(!e.target.closest?.('.soundKey,.trackRow,#startBtn,#retryBtn,#practice')&&(!AC||AC.state!=='running'))
+    wakeMenu();
+  }
+  if(state==='playing')return;
+  const el=uiTapTarget(e);
+  if(!el)return;
+  lastUiTapEl=el;lastUiTapAt=performance.now();
+  uiTapSound();
+ },true);
+ document.addEventListener('click',e=>{
+  // pointerdownで鳴らしたボタンはclickでは鳴らさない。
+  // キーボード等、pointerdownを伴わないclickだけここで拾う。
+  if(state==='playing')return;
+  const el=uiTapTarget(e);
+  if(!el)return;
+  if(el===lastUiTapEl&&performance.now()-lastUiTapAt<700)return;
+  lastUiTapEl=el;lastUiTapAt=performance.now();
+  uiTapSound();
+ },true);
+}
 function connectMenus(){
+ installUiSounds();
  document.querySelectorAll('.soundKey').forEach(b=>b.onclick=()=>{
    previewStopped=false;
    if(muted||AC?.state==='running')toggleMute();
@@ -2553,7 +2641,7 @@ const kit=new Map();
 function makeHits(){
  const sr=AC.sampleRate;
  for(const key of ['tap','press','hold','slide','star','perfect','restore','out']){
-  const buf=AC.createBuffer(1,Math.ceil(sr*(key==='out'?.57:key==='restore'?.35:.27)),sr);
+  const buf=AC.createBuffer(1,Math.ceil(sr*({out:.57,restore:.35,slide:.38,star:.44,hold:.34,tap:.18}[key]||.27)),sr);
   const pcm=buf.getChannelData(0);
   // Exponentially settling pitch and independent attack/decay.
   function bell(start,freq,bend,fall,level,decay,attack=.0014){
@@ -2572,27 +2660,28 @@ function makeHits(){
     pcm[j]+=gain*(upper-low)*Math.min(1,t/attack)*Math.exp(-5*t/duration);
    }
   }
-  if(['tap','press','hold','slide','star'].includes(key)){
-   brush(.047,.235,.00085);
-   bell(0,768,1160,.0024,.146,.012,.0006);
-   bell(0,2110,430,.002,.055,.009,.0008);
-  }
+  // 入力種別ごとに音の形を変える。タップ=短いスナップ、長押し開始=深いプレス、
+  // 長押し完了=離すポップ＋上昇の確認音、横スライド=横へ抜けるスイープ、
+  // 上フリック=上へ駆け上がるチャイム。
   if(key==='tap'){
-   bell(0,369,418,.0075,.215,.021);
-   bell(.001,746,530,.005,.084,.019);
+   brush(.034,.32,.0006);
+   bell(0,540,880,.0035,.20,.013,.0006);
+   bell(0,1620,320,.002,.055,.008,.0007);
   }else if(key==='press'){
-   bell(0,233,358,.016,.227,.037);
-   bell(.003,466,414,.018,.09,.031);
+   brush(.05,.11,.004);
+   bell(0,262,190,.014,.24,.046);
+   bell(.004,523,130,.012,.10,.04);
   }else if(key==='hold'){
-   bell(0,622,-240,.013,.182,.036);
-   bell(.026,932,-80,.009,.103,.033);
+   brush(.045,.10,.012);
+   bell(0,784,-150,.01,.165,.052);
+   bell(.032,1175,-70,.01,.115,.06);
   }else if(key==='slide'){
-   brush(.155,.25,.014);
-   bell(0,902,-571,.029,.16,.039);
-   bell(.024,1380,-560,.024,.055,.024);
+   brush(.24,.34,.055);
+   bell(0,1320,-720,.075,.125,.085);
+   bell(.05,1760,-640,.06,.05,.05);
   }else if(key==='star'){
-   bell(0,550,360,.008,.186,.026);
-   [1109,1661,2217].forEach((f,i)=>bell(.014+i*.028,f,13,.01,.098-i*.021,.039));
+   brush(.05,.13,.006);
+   [880,1175,1568,2093].forEach((f,i)=>bell(i*.036,f,-40,.01,.15-i*.024,.062));
   }else if(key==='perfect'){
    bell(.006,1710,100,.002,.06,.024);
    bell(.008,2565,0,.005,.033,.026);
@@ -2605,12 +2694,19 @@ function makeHits(){
   kit.set(key,buf);
  }
 }
-function sfxHit(type,kind){
+function sfxHit(type,kind,dx=0){
  if(!AC||!hitVolume||muted)return;
  const at=AC.currentTime;
  const gain=AC.createGain();
  gain.gain.value=hitVolume/100*(kind==='good'?.71:kind==='great'?.89:1);
- gain.connect(sfxGain);
+ // 横スライドは払った方向へ音も抜ける。
+ let dest=sfxGain;
+ if(type==='slide'&&dx&&AC.createStereoPanner){
+  const pan=AC.createStereoPanner();
+  pan.pan.value=Math.max(-.6,Math.min(.6,dx*.55));
+  pan.connect(sfxGain);dest=pan;
+ }
+ gain.connect(dest);
  for(const key of kind==='perfect'?[type,'perfect']:[type]){
   const src=track(AC.createBufferSource());src.buffer=kit.get(key);
   src.connect(gain);src.start(at);
@@ -2624,7 +2720,41 @@ function sfxShapeUp() {
 }
 function sfxMiss() {
   if (!AC) return;
-  tone({ freq: 220, slideTo: 138, at: AC.currentTime, dur: 0.18, gain: 0.05, type: "triangle", sustain: 0.4, dest: sfxGain });
+  // 大きなブザーにせず、ローパスでくぐもらせた低い音だけにする。
+  tone({ freq: 164, slideTo: 92, at: AC.currentTime, dur: 0.22, gain: 0.045, type: "triangle", sustain: 0.4, filterFreq: 420, dest: sfxGain });
+}
+/* 長押しの持続音。開始のプレス音とは別に、押している間だけ静かに鳴り続け、
+   離した瞬間に止まって完了音（hold）に受け渡す。 */
+let holdVoice=null;
+function sfxHoldStart(){
+ if(!AC||!hitVolume||muted||holdVoice)return;
+ const at=AC.currentTime,level=.042*hitVolume/100;
+ const gain=AC.createGain();
+ gain.gain.setValueAtTime(.0001,at);
+ gain.gain.exponentialRampToValueAtTime(level,at+.045);
+ const filter=AC.createBiquadFilter();
+ filter.type='lowpass';filter.frequency.value=1150;filter.Q.value=.6;
+ gain.connect(filter);filter.connect(sfxGain);
+ const oscs=[[330,'sine',1],[495,'sine',.42],[660,'triangle',.16]].map(function(spec){
+  const o=AC.createOscillator();o.type=spec[1];o.frequency.value=spec[0];
+  const og=AC.createGain();og.gain.value=spec[2];
+  o.connect(og);og.connect(gain);o.start(at);return o;
+ });
+ const lfo=AC.createOscillator();lfo.frequency.value=5.5;
+ const lfoGain=AC.createGain();lfoGain.gain.value=level*.28;
+ lfo.connect(lfoGain);lfoGain.connect(gain.gain);lfo.start(at);
+ holdVoice={gain:gain,oscs:oscs.concat(lfo)};
+}
+function sfxHoldStop(){
+ if(!holdVoice)return;
+ const v=holdVoice;holdVoice=null;
+ if(!AC)return;
+ const at=AC.currentTime;
+ try{
+  v.gain.gain.cancelScheduledValues(at);
+  v.gain.gain.setTargetAtTime(.0001,at,.018);
+  v.oscs.forEach(function(o){try{o.stop(at+.09)}catch(e){}});
+ }catch(e){}
 }
 
 /* ---------------- shape geometry (モーフィング用) ----------------
@@ -2949,15 +3079,20 @@ function startGame() {
   if (AC.state === "suspended") AC.resume();
   stopAllSources();
 
-  finger=null;lastHint=null;feedback=[];ripples=[];lastJudge=-10;
+  finger=null;lastHint=null;feedback=[];ripples=[];lastJudge=-10;sfxHoldStop();
   chart = buildChart(difficulty);
   runBestId=currentBestId(identity());bestCommitted=false;resultIsNewRecord=false;
   document.getElementById("newRecord").hidden=true;
   applyTrackText();
+  // 冒頭ガイド用に、各入力種別の最初の2ノーツだけ印を付ける。
+  // 種別が曲の途中で初めて出る場合も、その初出で案内できる。
+  const introSeen={tap:0,hold:0,slide:0,star:0};
   chart.forEach(function (n) {
     n.time = FIRST_BEAT + n.beat * BEAT;
     n.endTime = n.time + n.durBeats * BEAT;
     n.judged = false; n.holding = false; n.headKind = null; n.tickAt = 0;
+    n.intro=introSeen[n.type]<2?introSeen[n.type]:-1;
+    introSeen[n.type]++;
   });
 
   resetStats();
@@ -3064,7 +3199,7 @@ function addGauge(kind, note) {
   }
 }
 
-function judgeHit(note, kind) {
+function judgeHit(note, kind, dx=0) {
   counts[kind]++;
   combo++; maxCombo = Math.max(maxCombo, combo);
   var base = { perfect: 1000, great: 700, good: 400 }[kind];
@@ -3076,7 +3211,7 @@ function judgeHit(note, kind) {
   reactTo(kind);
   showJudgment(kind);
 
-  sfxHit(note.type,kind);
+  sfxHit(note.type,kind,dx);
   if(combo%10===0&&lives<lifeMax){setLife(lives+1);sfxHit('restore')}
   if (COMBO_LINES[combo]) { say(tr(COMBO_LINES[combo])); milestoneAt = songTime(); }
   updateShapeBadge(true);
@@ -3098,6 +3233,7 @@ function judgeMiss(note, beatNow, label) {
   combo = 0;
   settleFever(note);
   if (!feverActiveFor(note)) gauge = Math.max(0, gauge - 4);
+  sfxHoldStop();
   reactTo("miss");
   showJudgment("miss", label || "MISS");
   if(lives)sfxMiss();
@@ -3126,7 +3262,7 @@ function updateStep(){
  if(type){paintIcon($('drillPic'),type);$('drillPad').textContent=tr('ここで試す');drill.style.setProperty('--tint',jewels[type][0])}
 }
 $('practice').onclick=()=>{stopPreview();initAudio();if(AC.state==='suspended')AC.resume();step=0;updateStep();drill.showModal();switchSound('open')};
-drill.onclose=()=>{clearTimeout(stepTimer);finger=null;switchSound('close');syncTheme()};
+drill.onclose=()=>{clearTimeout(stepTimer);sfxHoldStop();finger=null;switchSound('close');syncTheme()};
 function drillHold(start){
  const f=finger;
  function frame(t){
@@ -3140,7 +3276,7 @@ function drillHold(start){
 }
 function passStep(){
  if(!drill.open||stepOK)return;
- clearTimeout(stepTimer);stepOK=true;sfxHit(steps[step],'perfect');finger=null;
+ clearTimeout(stepTimer);stepOK=true;sfxHoldStop();sfxHit(steps[step],'perfect');finger=null;
  $('drillPad').textContent='★ OK!';stepTimer=setTimeout(()=>{step++;updateStep()},550);
 }
 function nextNote(){return chart.find(n=>!n.judged)}
@@ -3150,7 +3286,7 @@ function gestureStart(id,x,y,stamp){
   if(stepOK||step>=4)return;
   const type=steps[step];finger={id,x,y,type};
   if(type==='tap')passStep();
-  if(type==='hold'){drillHold( performance.now() );sfxHit('press');$('drillPad').textContent=tr('そのまま…');stepTimer=setTimeout(passStep,600)}
+  if(type==='hold'){drillHold( performance.now() );sfxHit('press');sfxHoldStart();$('drillPad').textContent=tr('そのまま…');stepTimer=setTimeout(passStep,600)}
   return;
  }
  if(state!=='playing')return;
@@ -3165,7 +3301,7 @@ function gestureStart(id,x,y,stamp){
  if(n.type==='hold'){
   n.holding=true;n.headKind=f.kind;
   showJudgment('hold','HOLD');lastJudge=t;
-  sfxHit('press');reactTo('good');
+  sfxHit('press');sfxHoldStart();reactTo('good');
  }
 }
 function gestureMove(id,x,y,stamp){
@@ -3181,7 +3317,7 @@ function gestureMove(id,x,y,stamp){
 function gestureEnd(id,cancel=false,stamp){
  const f=finger;if(!f||f.id!==id)return;
  finger=null;
- if(drill.open){clearTimeout(stepTimer);paintIcon($('drillPic'),f.type);$('drillPad').textContent=tr(guides[f.type][1]);return}
+ if(drill.open){clearTimeout(stepTimer);sfxHoldStop();paintIcon($('drillPic'),f.type);$('drillPad').textContent=tr(guides[f.type][1]);return}
  if(state!=='playing'||f.n.judged)return;
  if(f.n.holding){
   if(songTime(stamp)>=f.n.endTime-.095)hitOne(f.n,f.kind);
@@ -3193,8 +3329,8 @@ function gestureEnd(id,cancel=false,stamp){
 function hitOne(n,kind,dx=0){
  if(state!=="playing"||n.judged)return;
  n.holding=false;n.judged=true;shapeHits[n.type]++;
- if(n.type==='hold')addScore(500,n);
- judgeHit(n,kind);
+ if(n.type==='hold'){sfxHoldStop();addScore(500,n)}
+ judgeHit(n,kind,dx);
  const t=songTime();
  lastJudge=t;feedback.push({t,type:n.type,dx,kind,combo});
 }
@@ -3404,6 +3540,8 @@ function hoopLayer(){
  const hue=g.createLinearGradient(-260,-80,232,123);
  ['#ff497f','#ff8fa4','#ff469f','#fcb4c9','#93ffdc','#51dabf'].forEach((c,i)=>hue.addColorStop(i/5,c));
  for(let i=0;i<4;i++)oval(g,0,0,292+i*19,245+i*15,null,'#ffcbf015',2);
+ // 明るい背景演出の上でも輪郭が埋もれないよう、暗い下地を敷く。
+ g.shadowBlur=0;oval(g,0,0,260,218,null,'rgba(10,4,24,.62)',50);
  g.shadowColor='#ff488c';g.shadowBlur=42;
  oval(g,0,0,260,218,'#180b2080',hue,32);
  g.shadowBlur=24;oval(g,0,0,260,218,null,hue,27);
@@ -3561,6 +3699,36 @@ function drawBeatPulse(g,cx,cy,r,beat,fever,pulse){
  }
  g.restore();
 }
+/* 冒頭ガイド: 各種別の最初の2ノーツだけ、形のそばに操作名と方向を出す。
+   1回目ははっきり、2回目は薄く。それ以降は出さない。 */
+const GUIDE_TEXT={
+ en:{tap:'TAP',hold:'HOLD',slide:'\u25C0 SLIDE \u25B6',star:'FLICK \u2191'},
+ ja:{tap:'タップ',hold:'長押し',slide:'\u25C0 横スライド \u25B6',star:'上フリック \u2191'}
+};
+function drawGuideLabel(g,x,y,radius,r,type,occ,alpha,w,h,now){
+ const fs=Math.max(13,Math.min(19,r*.145));
+ const label=GUIDE_TEXT[language==='en'?'en':'ja'][type];
+ g.save();
+ g.globalAlpha=alpha;
+ g.font='1000 '+fs+'px Arial,"Hiragino Maru Gothic ProN","Yu Gothic",sans-serif';
+ const pw=g.measureText(label).width+fs*1.5,ph=fs*1.9;
+ const bob=reducedMotion?0:Math.sin(now*5.2)*2;
+ let lx=Math.max(pw/2+6,Math.min(w-pw/2-6,x));
+ let ly=y-radius-ph*.72+bob;
+ if(ly-ph/2<8)ly=y+radius+ph*.72+bob;
+ ly=Math.max(ph/2+6,Math.min(h-ph/2-6,ly));
+ g.beginPath();
+ const x0=lx-pw/2,y0=ly-ph/2,rad=ph/2;
+ g.moveTo(x0+rad,y0);
+ g.lineTo(x0+pw-rad,y0);g.arc(x0+pw-rad,ly,rad,-Math.PI/2,Math.PI/2);
+ g.lineTo(x0+rad,y0+ph);g.arc(x0+rad,ly,rad,Math.PI/2,Math.PI*1.5);
+ g.closePath();
+ g.fillStyle='rgba(14,6,30,.88)';g.fill();
+ g.strokeStyle=jewels[type][0];g.lineWidth=2;g.stroke();
+ g.fillStyle='#fffaf2';g.textAlign='center';g.textBaseline='middle';
+ g.fillText(label,lx,ly+1);
+ g.restore();
+}
 function drawPulse(now,beat){
  const {w,h}=geo,cx=w/2,cy=h*.512,g=ctx;
  if(!w||!h)return;
@@ -3592,6 +3760,16 @@ function drawPulse(now,beat){
   $('cueHelp').textContent=!n?tr('おつかれさま！'):held?tr('輪が満ちたら離す')+(after?tr('　次は')+tr(guides[after.type][0]):''):hint+(matchMedia('(pointer:coarse)').matches?'':'  ・  '+tr(hints[k]));
   for(const v of legend)v.parentNode.classList.toggle('lit',!!n&&k===v.dataset.key);
  }
+ // 判定リング周辺だけ背景を落とす。疾走感の演出は残したまま、
+ // リングとノーツが背景に埋もれないようにする。
+ g.save();g.translate(cx,cy);g.scale(1,.84);
+ const scrim=g.createRadialGradient(0,0,r*.25,0,0,r*1.72);
+ scrim.addColorStop(0,'rgba(9,3,22,.42)');
+ scrim.addColorStop(.55,'rgba(9,3,22,.30)');
+ scrim.addColorStop(.8,'rgba(9,3,22,.12)');
+ scrim.addColorStop(1,'rgba(9,3,22,0)');
+ g.fillStyle=scrim;g.beginPath();g.arc(0,0,r*1.72,0,tau);g.fill();
+ g.restore();
  g.save();g.globalAlpha=.97+pulse*.03;
  const hoopScale=1+pulse*(fever?.03:.017);
  g.drawImage(hoop,cx-r0*hoopScale,cy-r0*hoopScale,2*r0*hoopScale,2*r0*hoopScale);g.restore();
@@ -3679,8 +3857,11 @@ function drawPulse(now,beat){
   g.save();
   g.globalAlpha=clamp01(u/.08)*(front?1:Math.max(.53,.87-(i-first)*.057));
   trail(g,i,v.type,delta,w,h,r,front);
-  // Keep the silhouette distinct where its path crosses the bright hoop.
-  oval(g,x,y,radius*1.07,radius*1.07,'#230922b3');
+  // Keep the silhouette distinct where its path crosses the bright hoop:
+  // a soft dark halo plus a firmer dark disc under every note.
+  oval(g,x,y,radius*1.17,radius*1.17,'rgba(12,5,26,.52)');
+  oval(g,x,y,radius*1.07,radius*1.07,'#1c0726d9');
+  oval(g,x,y,radius*1.17,radius*1.17,null,'rgba(255,246,237,.26)',Math.max(1,r*.008));
   if(front&&!v.holding&&delta>.08){
    g.save();g.globalAlpha*=clamp01((delta-.08)/.13);
    const rim=radius*(v.type==='tap'?1.21:1.49);oval(g,x,y,rim,rim,null,'#fff6eddb',Math.max(1.3,r*.016));
@@ -3689,6 +3870,10 @@ function drawPulse(now,beat){
   }
   jelly(g,v.type,x,y,radius);
   g.restore();
+  // 冒頭ガイド。2回目は最前列に来たときだけ薄く出す。
+  if(v.intro>=0&&!v.holding&&(v.intro===0||front))
+   drawGuideLabel(g,x,y,radius,r,v.type,v.intro,
+    clamp01(u/.1)*(v.intro===0?1:.72),w,h,now);
  }
  if(held){
   const amount=clamp01((now-n.time)/Math.max(.01,n.endTime-n.time));
@@ -3776,7 +3961,7 @@ requestAnimationFrame(frame);
 /* ---------------- finish / pause / title ---------------- */
 function finishGame(failed=false) {
   if(state!=="playing")return;
-  state="finished";finger=null;
+  state="finished";finger=null;sfxHoldStop();
   if(failed){stopRun();sfxHit('out')}
   if(!muted)themeBuffer(failed?5:4).catch(()=>{});
   renderResult(failed);
@@ -3923,7 +4108,7 @@ function playResultFx(failed){
 function pauseGame() {
   if (state !== "playing" || !AC) return;
   if(finger?.n&&!finger.n.judged)finger.n.suspended=true;
-  finger=null;
+  finger=null;sfxHoldStop();
   state = "paused";
   switchSound('pause');AC.suspend();
   document.getElementById("pauseOverlay").classList.add("show");
@@ -3947,6 +4132,7 @@ function resumeGame() {
   AC.resume();switchSound('resume');
 }
 function toTitle() {
+  sfxHoldStop();
   endTheme();
   stopPreview();
   stopAllSources();
